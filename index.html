@@ -1,67 +1,16 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090d13">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10131b">
 <title>ToneHunter AI</title>
 <style>
-:root{--bg:#090d13;--panel:#111923;--line:#263544;--text:#edf4fb;--muted:#9aabba;--cyan:#22b8ee;--teal:#50e0c2;--amber:#f3bd55}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#123044 0%,#090d13 48%);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-.wrap{max-width:920px;margin:auto;padding:22px 16px 60px}.brand{display:flex;align-items:center;gap:10px;color:#6bd9ff;letter-spacing:.22em;font-size:13px;font-weight:800;margin:12px 0 34px}.spark{font-size:25px}.hero{text-align:center;margin-bottom:26px}.hero h1{font-size:clamp(28px,6vw,44px);line-height:1.12;margin:0 0 12px}.hero p{color:var(--muted);max-width:620px;margin:0 auto}.search{background:var(--panel);border:1px solid var(--line);padding:14px;border-radius:18px;max-width:700px;margin:25px auto 14px;box-shadow:0 18px 50px #0005}.search input{width:100%;background:#0a1119;color:var(--text);border:1px solid #263747;border-radius:12px;padding:16px;font-size:16px;outline:none}.search input:focus{border-color:var(--cyan)}button{border:0;border-radius:12px;background:linear-gradient(100deg,#159ed6,#26c6ed);color:#03121b;font-weight:850;padding:15px 18px;font-size:15px;cursor:pointer;width:100%;margin-top:10px}.chip{width:auto;margin:0;background:#121b25;border:1px solid #2a3948;color:#c7d5e2;padding:8px 12px;font-size:13px;font-weight:600}.examples{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px auto 24px}.note{color:#91a4b5;text-align:center;font-size:12px;margin:12px}.results{display:none}.results.show{display:block}.topline{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:24px 0 12px}.tag{display:inline-block;border:1px solid #23647b;color:#75dcff;background:#102734;border-radius:99px;padding:5px 10px;font-size:11px;font-weight:800;letter-spacing:.06em}.tag.demo{border-color:#80632d;color:#ffd17a;background:#2a2111}.tag.reported{border-color:#315b86;color:#9bcaff;background:#122337}.tag.inferred{border-color:#80632d;color:#ffd17a;background:#2a2111}.card{background:linear-gradient(145deg,#121b25,#0e151e);border:1px solid var(--line);border-radius:17px;padding:18px;margin:12px 0}.card h2,.card h3{margin:0 0 9px}.card h2{font-size:21px}.card h3{font-size:17px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.gear{background:#0b121a;border:1px solid #202f3d;border-radius:13px;padding:14px}.gear p{margin:8px 0;color:#bdcbd7}.gear small{color:#8195a7}.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.action{display:block;text-decoration:none;text-align:center;background:#102735;border:1px solid #21627c;color:#9be6ff;padding:12px 10px;border-radius:11px;font-weight:750}.action:active{background:#174258}.chain{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.node{background:#0b1822;border:1px solid #20516a;border-radius:10px;padding:10px 12px;color:#a9eaff;font-weight:750;font-size:13px}.arrow{color:#5e8093}.foot{color:#718496;font-size:12px;text-align:center;margin-top:34px}
-@media(max-width:620px){.grid,.actions{grid-template-columns:1fr}.wrap{padding-left:13px;padding-right:13px}.card{padding:15px}}
-</style>
-</head>
-<body>
-<div class="wrap">
-<div class="brand"><span class="spark">✧</span> TONEHUNTER AI</div>
-<header class="hero"><h1>What guitar tone are you chasing?</h1><p>Research the gear, check the evidence, and build a practical route toward the sound.</p></header>
-<section class="search"><input id="query" autocomplete="off" placeholder="Artist, band, album or song…" value="Billy Corgan - Siamese Dream"><button id="find">BUILD MY RESEARCH LINKS</button></section>
-<div class="examples">
-<button class="chip" data-q="Billy Corgan Siamese Dream">Billy Corgan · Siamese Dream</button>
-<button class="chip" data-q="Jerry Cantrell Dirt">Jerry Cantrell · Dirt</button>
-<button class="chip" data-q="Dimebag Darrell Vulgar Display of Power">Dimebag Darrell · Vulgar Display of Power</button>
-<button class="chip" data-q="Mark Tremonti What If">Mark Tremonti · What If</button>
-</div>
-<p class="note">Free browser-search workflow · Search links open in your browser. No paid search API.</p>
-<main id="results" class="results">
-<div class="topline"><h2 id="resultTitle">Research workspace</h2><span class="tag">FREE SEARCH WORKFLOW</span></div>
-<section class="card"><h2>1. Research original gear</h2><p class="muted">Open targeted searches for artist interviews, producer comments, gear documentation and recording techniques. Review the pages and keep only claims supported by sources.</p><div class="actions" id="researchLinks"></div></section>
-<section class="card"><h2>2. Find NAM captures and cabinet IRs</h2><p class="muted">These searches look for relevant profile pages. Search results must still be checked manually for the exact amp, capture type, file availability and license.</p><div class="actions" id="namLinks"></div></section>
-<section class="card"><h2>3. Evidence checklist</h2><div class="grid"><div class="gear"><strong>Verified</strong><p>Primary source directly supports the exact claim.</p></div><div class="gear"><strong>Interview / reported</strong><p>Artist, engineer or credible publication reports it.</p></div><div class="gear"><strong>Inferred</strong><p>Reasonable conclusion, but not directly confirmed.</p></div><div class="gear"><strong>Alternative</strong><p>Similar available gear, not claimed as original.</p></div></div><p class="muted">This page does not automatically read or verify search results. Add source URLs and notes to your own research record.</p></section>
-<section class="card"><h2>4. Signal chain workspace</h2><p class="muted">Fill this in after reviewing the sources and choosing available captures.</p><div class="chain"><span class="node">Guitar</span><span class="arrow">›</span><span class="node">Pedals</span><span class="arrow">›</span><span class="node">NAM amp</span><span class="arrow">›</span><span class="node">Cab IR</span><span class="arrow">›</span><span class="node">DAW</span></div></section>
-</main>
-<div class="foot">ToneHunter AI · Personal prototype · Free search links, no paid search API</div>
-</div>
-<script>
-const enc=s=>encodeURIComponent(s);
-function link(label,url){return `<a class="action" href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`}
-function build(){
- const q=document.getElementById('query').value.trim(); if(!q)return;
- document.getElementById('resultTitle').textContent=q+' · Research workspace';
- const base=q;
- const research=[
-  ['Google · gear interviews',`https://www.google.com/search?q=${enc(base+' guitar gear interview pedals amplifier')}`],
-  ['Google · recording engineer',`https://www.google.com/search?q=${enc(base+' recording engineer studio gear interview')}`],
-  ['Bing · equipment research',`https://www.bing.com/search?q=${enc(base+' guitar equipment amp pedals recording')}`],
-  ['DuckDuckGo · gear research',`https://duckduckgo.com/?q=${enc(base+' guitar gear interview recording')}`],
-  ['Google · guitar magazines',`https://www.google.com/search?q=${enc(base+' guitar gear site: premierguitar.com OR site: guitarworld.com OR site: musicradar.com')}`],
-  ['Google · producer / studio',`https://www.google.com/search?q=${enc(base+' producer studio recording techniques guitar tone')}`]
- ];
- const nam=[
-  ['Tone3000 · NAM search',`https://www.google.com/search?q=${enc('site:tone3000.com '+base+' NAM amp capture')}`],
-  ['Tone3000 · amp model search',`https://www.google.com/search?q=${enc('site:tone3000.com NAM '+base+' amplifier model')}`],
-  ['NAM captures · wider search',`https://www.google.com/search?q=${enc(base+' Neural Amp Modeler NAM capture')}`],
-  ['Cabinet IR search',`https://www.google.com/search?q=${enc(base+' guitar cabinet impulse response IR speakers')}`]
- ];
- document.getElementById('researchLinks').innerHTML=research.map(x=>link(x[0],x[1])).join('');
- document.getElementById('namLinks').innerHTML=nam.map(x=>link(x[0],x[1])).join('');
- document.getElementById('results').classList.add('show');
- document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
-}
-document.getElementById('find').addEventListener('click',build);
-document.getElementById('query').addEventListener('keydown',e=>{if(e.key==='Enter')build()});
-document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>{document.getElementById('query').value=b.dataset.q;build()}));
-build();
-</script>
-</body></html>
+:root{color-scheme:dark;--bg:#10131b;--panel:#191f2b;--line:#30394a;--muted:#aab4c4;--accent:#b6f36b;--ink:#f4f6fa}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#263247 0,transparent 36%),var(--bg);color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:900px;margin:auto;padding:24px 16px 60px}.brand{font-size:13px;letter-spacing:.18em;color:var(--accent);font-weight:800}.hero h1{font-size:clamp(32px,7vw,54px);margin:10px 0 5px}.hero p,.muted{color:var(--muted);line-height:1.5}.panel{background:#191f2beF;border:1px solid var(--line);border-radius:18px;padding:18px;margin:18px 0}.label{display:block;font-size:13px;color:#c6cfdb;margin:12px 0 7px}input{width:100%;background:#0e121a;color:white;border:1px solid #465166;border-radius:10px;padding:13px;font:inherit}input:focus{outline:2px solid var(--accent)}button{background:var(--accent);color:#12170d;border:0;border-radius:10px;padding:14px 18px;font-weight:800;font-size:15px;margin-top:14px;width:100%}button:disabled{opacity:.55}.hint{font-size:12px;color:var(--muted)}.status{margin-top:12px;color:var(--accent);font-size:14px}.section{font-size:20px;margin:24px 0 10px}.result{border:1px solid var(--line);background:#171d28;border-radius:13px;padding:14px;margin:10px 0}.tag{display:inline-block;font-size:11px;padding:4px 7px;border-radius:6px;background:#293445;color:#dce6f3;margin:0 5px 6px 0}.result a{color:var(--accent);overflow-wrap:anywhere}.small{font-size:13px;color:var(--muted);line-height:1.5}.empty{color:var(--muted);padding:10px 0}.count{color:var(--accent);font-weight:800}.error{color:#ffb2a8}.warning{border-left:3px solid #d6b45e;padding:8px 12px;color:#e8d9ae;background:#282419;border-radius:6px;margin:10px 0}
+</style></head><body><main class="wrap">
+<div class="brand">TONEHUNTER AI / RESEARCH LAB</div><header class="hero"><h1>Find the tone.<br>Build the rig.</h1><p>Research the guitars, amps, effects, recording setup, and Neural Amp Modeler leads behind a recording. Sources are collected automatically and shown for you to verify.</p></header>
+<section class="panel"><label class="label" for="artist">Artist or band</label><input id="artist" placeholder="e.g. Billy Corgan" autocomplete="off"><label class="label" for="album">Album (optional)</label><input id="album" placeholder="e.g. Siamese Dream" autocomplete="off"><label class="label" for="song">Song (optional)</label><input id="song" placeholder="e.g. Cherub Rock" autocomplete="off"><button id="go">RESEARCH THIS TONE</button><div id="status" class="status" role="status"></div><p class="hint">Connected to the ToneHunter research server. Search results are leads, not proof that specific gear was used on a recording.</p></section>
+<div id="results"></div>
+</main><script>
+const API='https://tonehunter-research.onrender.com';const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(d){let h='';if(d.warnings?.length)h+=`<section class="panel"><h2>Search notes</h2>${d.warnings.map(x=>`<div class="warning">${esc(x)}</div>`).join('')}</section>`;h+=`<section class="panel"><h2>Research results <span class="count">${Number(d.result_count)||0}</span></h2><p class="small">${esc(d.subject||'')}</p>`;if(d.results?.length){h+=d.results.map((s,i)=>`<article class="result"><span class="tag">Source ${i+1}</span><h3>${esc(s.title||'Untitled result')}</h3><p class="small">${esc(s.snippet||'No preview supplied.')}</p><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a><p class="hint">Search: ${esc(s.search_query||'')}</p></article>`).join('')}else h+='<p class="empty">No results came back on this search pass. The search provider may be temporarily limiting requests. Try again in a little while.</p>';h+=`<p class="small">${esc(d.evidence_note||'Treat search snippets as leads. Open the source and confirm any gear claim before using it.')}</p></section>`;h+=`<section class="panel"><h2>Next research stages</h2><p class="small">Review source evidence first, then identify verified guitars and pickups, amps and cabinets, pedals, recording methods, matching NAM captures, and cabinet IRs. Reaper export is a later stage.</p></section>`;$('results').innerHTML=h;}
+$('go').addEventListener('click',async()=>{const artist=$('artist').value.trim(),album=$('album').value.trim(),song=$('song').value.trim();if(!artist&&!album&&!song){$('status').textContent='Enter an artist, album, or song first.';return}$('go').disabled=true;$('status').textContent='Waking the research server and searching the web. This can take a little while…';$('results').innerHTML='';try{const p=new URLSearchParams();if(artist)p.set('artist',artist);if(album)p.set('album',album);if(song)p.set('song',song);const r=await fetch(`${API}/api/research?${p.toString()}`,{method:'GET',headers:{'Accept':'application/json'}});if(!r.ok)throw new Error(`Server returned HTTP ${r.status}`);const d=await r.json();if(d.error)throw new Error(d.error);render(d);$('status').textContent=d.result_count?`Research pass complete. ${d.result_count} source leads found.`:'Search completed, but no source leads were returned.';}catch(e){$('status').innerHTML=`<span class="error">Could not complete research: ${esc(e.message)}. Check your connection and try again.</span>`;}finally{$('go').disabled=false;}});
+</script></body></html>
