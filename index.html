@@ -1,16 +1,40 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10131b">
-<title>ToneHunter AI</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10131b"><title>ToneHunter AI</title>
 <style>
-:root{color-scheme:dark;--bg:#10131b;--panel:#191f2b;--line:#30394a;--muted:#aab4c4;--accent:#b6f36b;--ink:#f4f6fa}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#263247 0,transparent 36%),var(--bg);color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:900px;margin:auto;padding:24px 16px 60px}.brand{font-size:13px;letter-spacing:.18em;color:var(--accent);font-weight:800}.hero h1{font-size:clamp(32px,7vw,54px);margin:10px 0 5px}.hero p,.muted{color:var(--muted);line-height:1.5}.panel{background:#191f2beF;border:1px solid var(--line);border-radius:18px;padding:18px;margin:18px 0}.label{display:block;font-size:13px;color:#c6cfdb;margin:12px 0 7px}input{width:100%;background:#0e121a;color:white;border:1px solid #465166;border-radius:10px;padding:13px;font:inherit}input:focus{outline:2px solid var(--accent)}button{background:var(--accent);color:#12170d;border:0;border-radius:10px;padding:14px 18px;font-weight:800;font-size:15px;margin-top:14px;width:100%}button:disabled{opacity:.55}.hint{font-size:12px;color:var(--muted)}.status{margin-top:12px;color:var(--accent);font-size:14px}.section{font-size:20px;margin:24px 0 10px}.result{border:1px solid var(--line);background:#171d28;border-radius:13px;padding:14px;margin:10px 0}.tag{display:inline-block;font-size:11px;padding:4px 7px;border-radius:6px;background:#293445;color:#dce6f3;margin:0 5px 6px 0}.result a{color:var(--accent);overflow-wrap:anywhere}.small{font-size:13px;color:var(--muted);line-height:1.5}.empty{color:var(--muted);padding:10px 0}.count{color:var(--accent);font-weight:800}.error{color:#ffb2a8}.warning{border-left:3px solid #d6b45e;padding:8px 12px;color:#e8d9ae;background:#282419;border-radius:6px;margin:10px 0}
-</style></head><body><main class="wrap">
-<div class="brand">TONEHUNTER AI / RESEARCH LAB</div><header class="hero"><h1>Find the tone.<br>Build the rig.</h1><p>Research the guitars, amps, effects, recording setup, and Neural Amp Modeler leads behind a recording. Sources are collected automatically and shown for you to verify.</p></header>
-<section class="panel"><label class="label" for="artist">Artist or band</label><input id="artist" placeholder="e.g. Billy Corgan" autocomplete="off"><label class="label" for="album">Album (optional)</label><input id="album" placeholder="e.g. Siamese Dream" autocomplete="off"><label class="label" for="song">Song (optional)</label><input id="song" placeholder="e.g. Cherub Rock" autocomplete="off"><button id="go">RESEARCH THIS TONE</button><div id="status" class="status" role="status"></div><p class="hint">Connected to the ToneHunter research server. Search results are leads, not proof that specific gear was used on a recording.</p></section>
-<div id="results"></div>
-</main><script>
-const API='https://tonehunter-research.onrender.com';const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function render(d){let h='';if(d.warnings?.length)h+=`<section class="panel"><h2>Search notes</h2>${d.warnings.map(x=>`<div class="warning">${esc(x)}</div>`).join('')}</section>`;h+=`<section class="panel"><h2>Research results <span class="count">${Number(d.result_count)||0}</span></h2><p class="small">${esc(d.subject||'')}</p>`;if(d.results?.length){h+=d.results.map((s,i)=>`<article class="result"><span class="tag">Source ${i+1}</span><h3>${esc(s.title||'Untitled result')}</h3><p class="small">${esc(s.snippet||'No preview supplied.')}</p><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a><p class="hint">Search: ${esc(s.search_query||'')}</p></article>`).join('')}else h+='<p class="empty">No results came back on this search pass. The search provider may be temporarily limiting requests. Try again in a little while.</p>';h+=`<p class="small">${esc(d.evidence_note||'Treat search snippets as leads. Open the source and confirm any gear claim before using it.')}</p></section>`;h+=`<section class="panel"><h2>Next research stages</h2><p class="small">Review source evidence first, then identify verified guitars and pickups, amps and cabinets, pedals, recording methods, matching NAM captures, and cabinet IRs. Reaper export is a later stage.</p></section>`;$('results').innerHTML=h;}
-$('go').addEventListener('click',async()=>{const artist=$('artist').value.trim(),album=$('album').value.trim(),song=$('song').value.trim();if(!artist&&!album&&!song){$('status').textContent='Enter an artist, album, or song first.';return}$('go').disabled=true;$('status').textContent='Waking the research server and searching the web. This can take a little while…';$('results').innerHTML='';try{const p=new URLSearchParams();if(artist)p.set('artist',artist);if(album)p.set('album',album);if(song)p.set('song',song);const r=await fetch(`${API}/api/research?${p.toString()}`,{method:'GET',headers:{'Accept':'application/json'}});if(!r.ok)throw new Error(`Server returned HTTP ${r.status}`);const d=await r.json();if(d.error)throw new Error(d.error);render(d);$('status').textContent=d.result_count?`Research pass complete. ${d.result_count} source leads found.`:'Search completed, but no source leads were returned.';}catch(e){$('status').innerHTML=`<span class="error">Could not complete research: ${esc(e.message)}. Check your connection and try again.</span>`;}finally{$('go').disabled=false;}});
+:root{color-scheme:dark;--bg:#10131b;--panel:#191f2b;--line:#30394a;--muted:#aab4c5;--accent:#8bb8ff;--text:#f3f6fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:850px;margin:auto;padding:24px 16px 60px}h1{font-size:2rem;margin:0 0 4px}h2{font-size:1.25rem;margin:0 0 12px}p{color:var(--muted)}.sub{margin:0 0 22px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}label{display:block;font-weight:650;margin:12px 0 5px}input{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#0f1420;color:var(--text);font:inherit}button{width:100%;margin-top:18px;padding:14px;border:0;border-radius:11px;background:#8bb8ff;color:#101827;font-weight:800;font-size:1rem}button:disabled{opacity:.6}#status{white-space:pre-wrap;color:var(--muted);margin-top:12px}#analysis{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}.result{border-top:1px solid var(--line);padding:13px 0}.result a{color:var(--accent);font-weight:700}.result p{margin:5px 0 0}.small{font-size:.88rem;color:var(--muted)}.hidden{display:none}
+</style></head>
+<body><main>
+<h1>🎸 ToneHunter AI</h1><p class="sub">Research the gear, recording techniques and guitar tones behind your favorite records.</p>
+<section class="panel"><h2>Research a tone</h2>
+<form id="researchForm">
+<label for="artist">Artist / band</label><input id="artist" required placeholder="e.g. The Smashing Pumpkins">
+<label for="album">Album</label><input id="album" placeholder="e.g. Siamese Dream">
+<label for="song">Song (optional)</label><input id="song" placeholder="e.g. Cherub Rock">
+<button id="go" type="submit">Research guitar tone</button>
+</form><div id="status" role="status"></div></section>
+<section id="reportPanel" class="panel hidden"><h2>🎯 ToneHunter analysis</h2><div id="analysis"></div></section>
+<section id="sourcesPanel" class="panel hidden"><h2>Research sources</h2><p class="small">These are research leads. Check the linked sources before treating gear claims as confirmed.</p><div id="sources"></div></section>
+</main>
+<script>
+const API='https://tonehunter-research.onrender.com';
+const form=document.getElementById('researchForm'),button=document.getElementById('go'),statusBox=document.getElementById('status');
+form.addEventListener('submit',async e=>{
+ e.preventDefault();const artist=document.getElementById('artist').value.trim(),album=document.getElementById('album').value.trim(),song=document.getElementById('song').value.trim();
+ if(!artist)return;button.disabled=true;button.textContent='Researching…';statusBox.textContent='Waking the research service and gathering sources. This can take a little while.';
+ document.getElementById('reportPanel').classList.add('hidden');document.getElementById('sourcesPanel').classList.add('hidden');
+ try{
+  const params=new URLSearchParams({artist,album,song});const response=await fetch(`${API}/api/research?${params.toString()}`);if(!response.ok)throw new Error(`Server returned ${response.status}`);const data=await response.json();
+  document.getElementById('analysis').textContent=data.analysis||'The server did not return an AI analysis. Check the backend response.';
+  document.getElementById('reportPanel').classList.remove('hidden');
+  const sourceRoot=document.getElementById('sources');sourceRoot.replaceChildren();
+  (data.results||[]).forEach(item=>{const div=document.createElement('div');div.className='result';const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=item.title||item.url;const p=document.createElement('p');p.textContent=item.snippet||'';div.append(a,p);sourceRoot.append(div)});
+  document.getElementById('sourcesPanel').classList.toggle('hidden',!(data.results||[]).length);
+  statusBox.textContent=`Research complete. ${data.result_count||0} source leads gathered.`;
+ }catch(err){statusBox.textContent='Research failed: '+err.message+'\nTry again in a minute. The free server may need time to wake up.'}
+ finally{button.disabled=false;button.textContent='Research guitar tone'}
+});
 </script></body></html>
