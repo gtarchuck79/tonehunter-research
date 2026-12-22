@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#10131b"><title>ToneHunter AI</title>
 <style>
 :root{color-scheme:dark;--bg:#10131b;--panel:#191f2b;--line:#30394a;--muted:#aab4c5;--accent:#8bb8ff;--text:#f3f6fb}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:850px;margin:auto;padding:24px 16px 60px}h1{font-size:2rem;margin:0 0 4px}h2{font-size:1.25rem;margin:0 0 12px}p{color:var(--muted)}.sub{margin:0 0 22px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}label{display:block;font-weight:650;margin:12px 0 5px}input{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#0f1420;color:var(--text);font:inherit}button{width:100%;margin-top:18px;padding:14px;border:0;border-radius:11px;background:#8bb8ff;color:#101827;font-weight:800;font-size:1rem}button:disabled{opacity:.6}#status{white-space:pre-wrap;color:var(--muted);margin-top:12px}#analysis{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}.result{border-top:1px solid var(--line);padding:13px 0}.result a{color:var(--accent);font-weight:700}.result p{margin:5px 0 0}.small{font-size:.88rem;color:var(--muted)}.hidden{display:none}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:900px;margin:auto;padding:24px 14px 60px}h1{font-size:2rem;margin:0 0 4px}h2{font-size:1.25rem;margin:0 0 12px}p{color:var(--muted)}.sub{margin:0 0 22px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}label{display:block;font-weight:650;margin:12px 0 5px}input{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#0f1420;color:var(--text);font:inherit}button{cursor:pointer}#go{width:100%;margin-top:18px;padding:14px;border:0;border-radius:11px;background:var(--accent);color:#101827;font-weight:800;font-size:1rem}button:disabled{opacity:.6}#status{white-space:pre-wrap;color:var(--muted);margin-top:12px}.hidden{display:none!important}.tabbar{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;margin:0 0 12px;scrollbar-width:thin}.tab{flex:0 0 auto;width:auto;margin:0;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:#111722;color:var(--muted);font-weight:700}.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#101827}.tabcontent{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.tabcontent a,.result a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}.result{border-top:1px solid var(--line);padding:13px 0}.result p{margin:5px 0 0}.small{font-size:.88rem;color:var(--muted)}.empty{color:var(--muted)}
 </style></head>
 <body><main>
 <h1>🎸 ToneHunter AI</h1><p class="sub">Research the gear, recording techniques and guitar tones behind your favorite records.</p>
@@ -15,25 +15,54 @@
 <label for="album">Album</label><input id="album" placeholder="e.g. Siamese Dream">
 <label for="song">Song (optional)</label><input id="song" placeholder="e.g. Cherub Rock">
 <button id="go" type="submit">Research guitar tone</button>
-</form><div id="status" role="status"></div></section>
-<section id="reportPanel" class="panel hidden"><h2>🎯 ToneHunter analysis</h2><div id="analysis"></div></section>
+</form><div id="status" role="status" aria-live="polite"></div></section>
+<section id="reportPanel" class="panel hidden"><h2>🎯 ToneHunter analysis</h2><p class="small">Each numbered report section has its own tab. Links found in the report can be opened directly.</p><div id="reportTabs" class="tabbar" role="tablist" aria-label="Analysis sections"></div><div id="analysisTabs"></div></section>
 <section id="sourcesPanel" class="panel hidden"><h2>Research sources</h2><p class="small">These are research leads. Check the linked sources before treating gear claims as confirmed.</p><div id="sources"></div></section>
 </main>
 <script>
 const API='https://tonehunter-research.onrender.com';
 const form=document.getElementById('researchForm'),button=document.getElementById('go'),statusBox=document.getElementById('status');
+function appendLinkedText(parent,text){
+ const re=/https?:\/\/[^\s<>"']+/gi;let last=0,m;
+ while((m=re.exec(text))!==null){
+  parent.append(document.createTextNode(text.slice(last,m.index)));
+  let raw=m[0],url=raw;let trailing='';while(/[),.;!?\]]$/.test(url)){trailing=url.slice(-1)+trailing;url=url.slice(0,-1)}
+  try{const parsed=new URL(url);if(parsed.protocol==='http:'||parsed.protocol==='https:'){const a=document.createElement('a');a.href=parsed.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=url;parent.append(a)}else parent.append(document.createTextNode(url))}catch{parent.append(document.createTextNode(url))}
+  if(trailing)parent.append(document.createTextNode(trailing));last=re.lastIndex;
+ }
+ parent.append(document.createTextNode(text.slice(last)));
+}
+function splitSections(report){
+ const text=String(report||'').replace(/\r/g,'').trim();
+ const heading=/^\s*(\d{1,2})[.)]\s+([^\n]+)\s*$/gm;let matches=[...text.matchAll(heading)];
+ if(matches.length<2)return [{title:'Full report',body:text||'No analysis was returned.'}];
+ const sections=[];
+ for(let i=0;i<matches.length;i++){
+  const start=matches[i].index+matches[i][0].length;const end=i+1<matches.length?matches[i+1].index:text.length;
+  sections.push({title:matches[i][2].replace(/^\*\*|\*\*$/g,'').trim(),body:text.slice(start,end).trim()});
+ }
+ if(matches[0].index>0&&text.slice(0,matches[0].index).trim())sections.unshift({title:'Overview',body:text.slice(0,matches[0].index).trim()});
+ return sections;
+}
+function showSections(report){
+ const tabs=document.getElementById('reportTabs'),panels=document.getElementById('analysisTabs');tabs.replaceChildren();panels.replaceChildren();
+ const sections=splitSections(report);
+ sections.forEach((section,i)=>{
+  const id='tone-section-'+i;const tab=document.createElement('button');tab.type='button';tab.className='tab';tab.id=id+'-tab';tab.role='tab';tab.setAttribute('aria-controls',id);tab.setAttribute('aria-selected',i===0?'true':'false');tab.textContent=section.title;tab.addEventListener('click',()=>selectTab(i));tabs.append(tab);
+  const panel=document.createElement('div');panel.id=id;panel.className='tabcontent'+(i===0?'':' hidden');panel.role='tabpanel';panel.setAttribute('aria-labelledby',id+'-tab');appendLinkedText(panel,section.body);panels.append(panel);
+ });
+ function selectTab(index){[...tabs.children].forEach((el,i)=>el.setAttribute('aria-selected',i===index?'true':'false'));[...panels.children].forEach((el,i)=>el.classList.toggle('hidden',i!==index));}
+}
 form.addEventListener('submit',async e=>{
  e.preventDefault();const artist=document.getElementById('artist').value.trim(),album=document.getElementById('album').value.trim(),song=document.getElementById('song').value.trim();
  if(!artist)return;button.disabled=true;button.textContent='Researching…';statusBox.textContent='Waking the research service and gathering sources. This can take a little while.';
  document.getElementById('reportPanel').classList.add('hidden');document.getElementById('sourcesPanel').classList.add('hidden');
  try{
   const params=new URLSearchParams({artist,album,song});const response=await fetch(`${API}/api/research?${params.toString()}`);if(!response.ok)throw new Error(`Server returned ${response.status}`);const data=await response.json();
-  document.getElementById('analysis').textContent=data.analysis||'The server did not return an AI analysis. Check the backend response.';
-  document.getElementById('reportPanel').classList.remove('hidden');
+  showSections(data.analysis||'The server did not return an AI analysis. Check the backend response.');document.getElementById('reportPanel').classList.remove('hidden');
   const sourceRoot=document.getElementById('sources');sourceRoot.replaceChildren();
   (data.results||[]).forEach(item=>{const div=document.createElement('div');div.className='result';const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=item.title||item.url;const p=document.createElement('p');p.textContent=item.snippet||'';div.append(a,p);sourceRoot.append(div)});
-  document.getElementById('sourcesPanel').classList.toggle('hidden',!(data.results||[]).length);
-  statusBox.textContent=`Research complete. ${data.result_count||0} source leads gathered.`;
+  document.getElementById('sourcesPanel').classList.toggle('hidden',!(data.results||[]).length);statusBox.textContent=`Research complete. ${data.result_count||0} source leads gathered.`;
  }catch(err){statusBox.textContent='Research failed: '+err.message+'\nTry again in a minute. The free server may need time to wake up.'}
  finally{button.disabled=false;button.textContent='Research guitar tone'}
 });
