@@ -1,38 +1,28 @@
-
 import os
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from ddgs import DDGS
 from google import genai
 
-app = FastAPI(title="ToneHunter AI", version="0.2")
-
+app = FastAPI(title="ToneHunter AI", version="0.3")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 MODEL = "gemini-3.8-flash"
-
 
 @app.get("/")
 def home():
     return {"app": "ToneHunter AI", "status": "live"}
 
-
 @app.get("/api/health")
 def health():
-    return {
-        "ok": True,
-        "app": "ToneHunter AI",
-        "gemini_configured": bool(os.getenv("GEMINI_API_KEY"))
-    }
+    return {"ok": True, "app": "ToneHunter AI", "gemini_configured": bool(os.getenv("GEMINI_API_KEY"))}
 
 
 def search_web(artist, album, song):
-    subject = f"{artist} {album} {song}".strip()
     searches = [
         f'{artist} "{album}" guitar gear recording equipment',
         f'{artist} "{album}" guitar amp pedals pickups interview',
@@ -41,17 +31,13 @@ def search_web(artist, album, song):
         f'{artist} {song} guitar tone equipment',
         f'site:tone3000.com {artist} {album} guitar NAM',
         f'site:tone3000.com {artist} guitar amp profile',
-        f'guitar cabinet IR matching {artist} {album}'
+        f'guitar cabinet IR matching {artist} {album}',
     ]
-
-    results = []
-    seen = set()
-
+    results, seen = [], set()
     with DDGS() as ddgs:
         for query in searches:
             try:
-                found = ddgs.text(query, max_results=5)
-                for item in found:
+                for item in ddgs.text(query, max_results=5):
                     url = item.get("href", "")
                     if url and url not in seen:
                         seen.add(url)
@@ -59,85 +45,84 @@ def search_web(artist, album, song):
                             "title": item.get("title", ""),
                             "url": url,
                             "snippet": item.get("body", ""),
-                            "search_query": query
+                            "search_query": query,
                         })
             except Exception:
                 continue
-
-    return subject, results
+    return results
 
 
 def analyze_with_gemini(artist, album, song, results):
     key = os.getenv("GEMINI_API_KEY")
     if not key:
-        return "Gemini is not configured. Check the GEMINI_API_KEY setting in Render."
-
+        return "Gemini is not configured. Check GEMINI_API_KEY in Render."
     client = genai.Client(api_key=key)
-
-    source_text = "\n\n".join([
-        f"TITLE: {r['title']}\nURL: {r['url']}\n"
-        f"SNIPPET: {r['snippet']}"
-        for r in results[:30]
-    ])
-
+    source_text = "\n\n".join(
+        f"SOURCE {i+1}\nTITLE: {r['title']}\nURL: {r['url']}\nSNIPPET: {r['snippet']}"
+        for i, r in enumerate(results[:30])
+    )
     prompt = f"""
-You are ToneHunter AI, a specialist guitar tone researcher.
+You are ToneHunter AI, a careful guitar-tone research analyst.
 
-RESEARCH TARGET:
+TARGET
 Artist: {artist}
-Album: {album}
-Song: {song or "Not specified"}
+Album: {album or 'Not specified'}
+Song: {song or 'Not specified'}
 
-Use the research snippets below to build a practical guitar tone report.
+Create a polished, easy-to-scan report. The report will be displayed in separate mobile tabs.
+Do NOT write a wall of text. Follow the exact formatting rules below.
 
-IMPORTANT RULES:
-- Never invent gear, interviews, quotes, or sources.
-- Separate directly supported facts from uncertain claims.
-- Label claims as VERIFIED, REPORTED, INFERRED, or UNKNOWN.
-- A search result snippet is not proof by itself.
-- Include source URLs beside relevant claims.
-- If exact equipment is unknown, say so.
-- Offer realistic alternatives when exact gear cannot be established.
-- Do not pretend a Tone3000 NAM profile or IR exists unless a result supports it.
-- Make the recommendations useful to a guitarist recreating the sound.
-
-PROVIDE THESE SECTIONS:
+FORMATTING RULES (IMPORTANT)
+- Use exactly these eight numbered section headings, each on its own line, in this exact order.
+- Leave a blank line between every paragraph, item, and heading.
+- Keep paragraphs to 2 sentences maximum.
+- Prefer short bullet points over prose.
+- For gear, create one compact item per piece of equipment using this format:
+  **Item name**
+  - Role: ...
+  - Evidence: VERIFIED / REPORTED / INFERRED / UNKNOWN
+  - Why it matters: one short sentence.
+  - Source: full URL (only if a source supports it)
+- Never combine multiple pieces of gear into one paragraph.
+- If a category has no reliable evidence, say so in one short bullet. Do not fill space with guesses.
+- Keep the whole report concise and practical. No giant paragraphs.
 
 1. TONE OVERVIEW
-Describe the guitar sound and its important characteristics.
+Give 3-5 short bullets describing the sound: gain, attack, sustain, EQ character, ambience, playing approach.
 
-2. HISTORICAL GEAR FINDINGS
-Guitars, pickups, amps, cabinets, speakers, pedals, microphones and recording techniques.
-Give each finding an evidence label and source URL.
+2. HISTORICAL GEAR
+Separate subheadings for Guitars & pickups, Amplifiers, Cabinets & speakers, Pedals & effects, Recording & microphones. Use one compact item per claim in the format above. Clearly label uncertainty.
 
-3. CONFIDENCE AND UNKNOWNS
-Explain what is supported, what is uncertain, and what remains unknown.
+3. EVIDENCE & CONFIDENCE
+Use short bullets grouped into Strong support, Reported claims, Inferences, and Unknowns. Explain that search snippets alone are not definitive proof.
 
 4. RECOMMENDED SIGNAL CHAIN
-Build a practical chain in signal order:
-Guitar -> pedals -> amp -> cabinet/IR -> effects.
-Explain settings and why each item is included.
-Clearly distinguish historical equipment from suggested substitutes.
+Show a numbered signal path with one line per stage. For each stage give a practical starting setting and mark whether it is historical or a suggested substitute.
 
-5. NAM AND CABINET IR SEARCH
-Suggest specific search terms and matching characteristics for Neural Amp Modeler profiles and cabinet IRs.
-Prioritize Tone3000.
-Do not invent download links or claim a match was verified if it was not.
+5. NAM PROFILE MATCHES
+List actual NAM profile pages only when a source URL supports them. Each match gets its own item: Profile, amp/model, match reason, confidence, source URL. If none are verified, provide search phrases instead and say no verified match was found. Never invent links.
 
-6. REAPER IMPLEMENTATION
-Give practical steps for recreating the suggested tone in Reaper.
+6. CABINET IR MATCHES
+List actual IR pages only when supported by a source URL. Include speaker, cabinet, mic, and mix details only when supported. Otherwise provide a short search target, not a fake result.
 
-7. FINAL RECOMMENDATION
-Give the best practical setup using available evidence.
+7. REAPER SETUP
+Give a simple ordered plugin/track chain and concise starting settings. Distinguish generic suggestions from historically documented studio gear.
 
-RESEARCH RESULTS:
+8. FINAL TONE RECIPE
+Give a concise practical recipe: guitar/pickup, gain source, EQ priorities, cabinet/IR target, effects, and one adjustment to make by ear.
+
+EVIDENCE RULES
+- Never invent gear, interviews, quotes, sources, profile pages, or download links.
+- Label every historical claim VERIFIED, REPORTED, INFERRED, or UNKNOWN.
+- A search snippet is a lead, not proof. Be conservative.
+- Distinguish historically documented equipment from modern substitutes.
+- If information is unavailable, state that plainly.
+- Cite source URLs directly beside the supported claim.
+
+RESEARCH RESULTS
 {source_text}
 """
-
-    response = client.models.generate_content(
-        model=MODEL,
-        contents=prompt
-    )
+    response = client.models.generate_content(model=MODEL, contents=prompt)
     return response.text or "Gemini returned an empty analysis."
 
 
@@ -145,34 +130,23 @@ RESEARCH RESULTS:
 def research(
     artist: str = Query(..., min_length=1),
     album: str = Query("", max_length=150),
-    song: str = Query("", max_length=150)
+    song: str = Query("", max_length=150),
 ):
-    subject, results = search_web(artist, album, song)
-
+    results = search_web(artist, album, song)
     try:
-        analysis = analyze_with_gemini(
-            artist, album, song, results
-        )
+        analysis = analyze_with_gemini(artist, album, song, results)
     except Exception as error:
-        analysis = (
-            "AI analysis could not be completed. "
-            "Check the Gemini API key and Render logs. "
-            f"Error: {str(error)[:300]}"
-        )
-
+        analysis = f"AI analysis could not be completed. Error: {str(error)[:300]}"
     return {
         "ok": True,
         "app": "ToneHunter AI",
-        "version": "0.2",
-        "subject": subject,
+        "version": "0.3",
+        "subject": f"{artist} {album} {song}".strip(),
         "result_count": len(results),
         "analysis": analysis,
-        "evidence_note": (
-            "Search results are research leads. "
-            "Gear claims must be evaluated by evidence."
-        ),
+        "evidence_note": "Search results are research leads. Verify claims in the linked sources.",
         "results": results,
-        "warnings": []
+        "warnings": [],
     }
 
 
@@ -181,5 +155,5 @@ def research_post(data: dict):
     return research(
         artist=data.get("artist", ""),
         album=data.get("album", ""),
-        song=data.get("song", "")
+        song=data.get("song", ""),
     )
