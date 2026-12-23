@@ -6,60 +6,126 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10131b">
 <title>ToneHunter AI</title>
+
 <style>
-:root {
-  color-scheme:dark;
-  --bg:#0c1018;--panel:#151c28;--panel2:#101722;
-  --line:#293548;--muted:#aab6c8;--accent:#8bb8ff;
-  --green:#91d7b0;--amber:#f2ca7d;--red:#f19b9b;
-  --text:#f2f5fa;
+:root{
+ color-scheme:dark;
+ --bg:#0c1018;--panel:#151c28;--panel2:#101722;
+ --line:#293548;--muted:#aab6c8;--accent:#8bb8ff;
+ --green:#91d7b0;--amber:#f2ca7d;--red:#f19b9b;
+ --text:#f2f5fa;
 }
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at top,#172235 0,#0c1018 55%);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+body{
+ margin:0;
+ background:radial-gradient(ellipse at top,#172235 0,#0c1018 55%);
+ color:var(--text);
+ font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif
+}
 main{max-width:1400px;margin:auto;padding:24px 18px 60px}
 h1{font-size:2rem;letter-spacing:-.03em;margin:0}
 h2{font-size:1.2rem;margin:0 0 8px}
 h3{font-size:1rem;margin:18px 0 8px;color:#dce8fa}
 .sub{color:var(--muted);margin:4px 0 20px}
-.panel{background:rgba(21,28,40,.96);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 12px 34px #0003}
+.panel{
+ background:rgba(21,28,40,.96);
+ border:1px solid var(--line);
+ border-radius:18px;
+ padding:20px;
+ margin:16px 0;
+ box-shadow:0 12px 34px #0003
+}
 label{display:block;font-weight:650;margin:12px 0 5px}
-input{width:100%;padding:13px;border-radius:11px;border:1px solid var(--line);background:#0d1420;color:var(--text);font:inherit}
+input{
+ width:100%;padding:13px;border-radius:11px;
+ border:1px solid var(--line);background:#0d1420;
+ color:var(--text);font:inherit
+}
 button{cursor:pointer}
-#go{width:100%;margin-top:18px;padding:14px;border:0;border-radius:11px;background:var(--accent);color:#101827;font-weight:800;font-size:1rem}
+#go{
+ width:100%;margin-top:18px;padding:14px;border:0;
+ border-radius:11px;background:var(--accent);
+ color:#101827;font-weight:800;font-size:1rem
+}
 button:disabled{opacity:.6}
 #status{white-space:pre-wrap;color:var(--muted);margin-top:12px}
 .hidden{display:none!important}
-.tabbar{display:flex;gap:7px;overflow-x:auto;padding:5px 1px 13px;margin:4px 0 8px}
-.tab{flex:0 0 auto;padding:9px 13px;border:1px solid var(--line);border-radius:10px;background:#101722;color:var(--muted);font-weight:700;font-size:.88rem}
-.tab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#101827}
+.tabbar{
+ display:flex;gap:7px;overflow-x:auto;
+ padding:5px 1px 13px;margin:4px 0 8px
+}
+.tab{
+ flex:0 0 auto;padding:9px 13px;
+ border:1px solid var(--line);border-radius:10px;
+ background:#101722;color:var(--muted);
+ font-weight:700;font-size:.88rem
+}
+.tab[aria-selected=true]{
+ background:var(--accent);border-color:var(--accent);
+ color:#101827
+}
 .tabcontent{min-height:180px}
-.report-block{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin:10px 0}
+.report-block{
+ background:var(--panel2);border:1px solid var(--line);
+ border-radius:12px;padding:13px 14px;margin:10px 0
+}
 .report-block p{margin:5px 0;color:#d6deea}
 .report-block ul,.report-block ol{margin:7px 0 4px;padding-left:22px}
 .report-block li{margin:5px 0;color:#d6deea}
 .report-block strong{color:#fff}
 .report-block a,.result a{color:var(--accent);font-weight:650;overflow-wrap:anywhere}
 .report-block h3{margin:0 0 7px}
-.labeltag{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.04em;padding:3px 8px;border-radius:99px;background:#263448;color:#c9dcfa;margin:3px 5px 3px 0}
+.labeltag{
+ display:inline-block;font-size:.72rem;font-weight:800;
+ letter-spacing:.04em;padding:3px 8px;border-radius:99px;
+ background:#263448;color:#c9dcfa;margin:3px 5px 3px 0
+}
 .labeltag.verified{background:#18392f;color:var(--green)}
 .labeltag.reported{background:#3b321f;color:var(--amber)}
 .labeltag.inferred,.labeltag.unknown{background:#38252b;color:var(--red)}
 .small{font-size:.88rem;color:var(--muted)}
 .result{border-top:1px solid var(--line);padding:13px 0}
 .result p{margin:5px 0 0;color:var(--muted)}
-.empty{color:var(--muted)}
-.visual-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.visual-heading{margin-bottom:16px}
 .visual-heading p{margin:3px 0;color:var(--muted)}
 .chain-group{margin:20px 0 28px}
 .chain-title{font-size:1rem;font-weight:800;margin-bottom:12px;color:#dce8fa}
-.chain{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:stretch}
-.gear-card{min-width:0;background:linear-gradient(145deg,#1c293b,#101722);border:1px solid #34445b;border-radius:14px;padding:15px 12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;min-height:175px}
-.gear-icon{width:66px;height:66px;border-radius:15px;background:#25354c;border:1px solid #40536e;display:flex;align-items:center;justify-content:center;font-size:2rem}
-.gear-type{color:var(--accent);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;font-weight:800}
+.chain{
+ display:grid;
+ grid-template-columns:repeat(5,minmax(0,1fr));
+ gap:12px;align-items:stretch
+}
+.gear-card{
+ min-width:0;background:linear-gradient(145deg,#1c293b,#101722);
+ border:1px solid #34445b;border-radius:14px;
+ padding:15px 12px;text-align:center;
+ display:flex;flex-direction:column;align-items:center;
+ gap:8px;min-height:175px
+}
+.gear-icon{
+ width:66px;height:66px;border-radius:15px;
+ background:#25354c;border:1px solid #40536e;
+ display:flex;align-items:center;justify-content:center;
+ font-size:2rem
+}
+.gear-type{
+ color:var(--accent);font-size:.72rem;
+ text-transform:uppercase;letter-spacing:.08em;font-weight:800
+}
 .gear-name{font-weight:800;font-size:.94rem;overflow-wrap:anywhere}
-.chain-note{background:#101722;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--muted);font-size:.86rem;margin-top:12px}
-.no-chain{border:1px dashed #40536e;border-radius:12px;padding:20px;color:var(--muted);text-align:center}
-@media(max-width:850px){.chain{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.gear-detail{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
+.chain-note{
+ background:#101722;border:1px solid var(--line);
+ border-radius:10px;padding:12px;color:var(--muted);
+ font-size:.86rem;margin-top:12px
+}
+.no-chain{
+ border:1px dashed #40536e;border-radius:12px;
+ padding:20px;color:var(--muted);text-align:center
+}
+@media(max-width:850px){
+ .chain{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 @media(max-width:560px){
  main{padding:16px 11px 40px}
  .panel{padding:15px}
@@ -70,22 +136,29 @@ button:disabled{opacity:.6}
 }
 </style>
 </head>
+
 <body>
 <main>
+
 <h1>🎸 ToneHunter AI</h1>
 <p class="sub">Research the gear, recording techniques and guitar tones behind your favorite records.</p>
 
 <section class="panel">
 <h2>Research a tone</h2>
+
 <form id="researchForm">
 <label for="artist">Artist / band</label>
 <input id="artist" required placeholder="e.g. Sevendust">
+
 <label for="album">Album</label>
 <input id="album" placeholder="e.g. Animosity">
+
 <label for="song">Song (optional)</label>
 <input id="song" placeholder="e.g. Praise">
+
 <button id="go" type="submit">Research guitar tone</button>
 </form>
+
 <div id="status" role="status" aria-live="polite"></div>
 </section>
 
@@ -96,6 +169,7 @@ button:disabled{opacity:.6}
 <p class="small">Research leads. Open sources to verify historical gear claims.</p>
 <div id="sources"></div>
 </section>
+
 </main>
 
 <script>
@@ -104,48 +178,73 @@ const form=document.getElementById('researchForm');
 const button=document.getElementById('go');
 const statusBox=document.getElementById('status');
 
+function asText(value){
+ if(value===null||value===undefined)return '';
+ if(typeof value==='string')return value;
+ if(Array.isArray(value))return value.map(asText).join('\n');
+ if(typeof value==='object')return Object.entries(value)
+  .map(([key,val])=>key.replace(/_/g,' ')+': '+asText(val))
+  .join('\n');
+ return String(value);
+}
+
 function cleanText(text){
  return String(text||'')
- .replace(/&amp;/g,'&')
- .replace(/&lt;/g,'<')
- .replace(/&gt;/g,'>')
- .replace(/&#91;/g,'[')
- .replace(/&#93;/g,']')
- .replace(/\*\*/g,'')
- .trim();
+  .replace(/&amp;/g,'&')
+  .replace(/&lt;/g,'<')
+  .replace(/&gt;/g,'>')
+  .replace(/&#91;/g,'[')
+  .replace(/&#93;/g,']')
+  .replace(/\*\*/g,'')
+  .replace(/`/g,'')
+  .trim();
 }
 
 function safeLink(parent,text){
  const re=/(https?:\/\/[^\s<>"']+)/gi;
  let last=0,m;
+
  while((m=re.exec(text))!==null){
   parent.append(document.createTextNode(text.slice(last,m.index)));
   let url=m[0],tail='';
+
   while(/[),.;!?\]]$/.test(url)){
    tail=url.slice(-1)+tail;
    url=url.slice(0,-1);
   }
+
   try{
    const u=new URL(url);
    if(!['http:','https:'].includes(u.protocol))throw 0;
+
    const a=document.createElement('a');
-   a.href=u.href;a.target='_blank';
-   a.rel='noopener noreferrer';a.textContent=url;
+   a.href=u.href;
+   a.target='_blank';
+   a.rel='noopener noreferrer';
+   a.textContent=url;
    parent.append(a);
-  }catch{parent.append(document.createTextNode(url))}
+  }catch{
+   parent.append(document.createTextNode(url));
+  }
+
   if(tail)parent.append(document.createTextNode(tail));
   last=re.lastIndex;
  }
+
  parent.append(document.createTextNode(text.slice(last)));
 }
 
 function inline(parent,text){
  const parts=String(text).split(/(\*\*[^*]+\*\*)/g);
+
  for(const part of parts){
   if(part.startsWith('**')&&part.endsWith('**')){
    const b=document.createElement('strong');
-   safeLink(b,part.slice(2,-2));parent.append(b);
-  }else safeLink(parent,part);
+   safeLink(b,part.slice(2,-2));
+   parent.append(b);
+  }else{
+   safeLink(parent,part);
+  }
  }
 }
 
@@ -153,257 +252,362 @@ function makeBlock(lines){
  const block=document.createElement('div');
  block.className='report-block';
  let list=null;
+
  for(const raw of lines){
   const line=raw.trim();
   if(!line)continue;
-  const bullet=/^[-*]\s+(.+)$/.exec(line);
+
+  const bullet=/^[-*•]\s+(.+)$/.exec(line);
   const number=/^\d+[.)]\s+(.+)$/.exec(line);
+
   if(bullet||number){
    const tag=number?'ol':'ul';
+
    if(!list||list.tagName.toLowerCase()!==tag){
-    list=document.createElement(tag);block.append(list);
+    list=document.createElement(tag);
+    block.append(list);
    }
+
    const li=document.createElement('li');
-   inline(li,(bullet||number)[1]);list.append(li);continue;
+   inline(li,(bullet||number)[1]);
+   list.append(li);
+   continue;
   }
+
   list=null;
   const p=document.createElement('p');
-  inline(p,line);block.append(p);
+  inline(p,line);
+  block.append(p);
  }
+
  return block;
 }
 
-/* FIXED: recognizes Markdown headings such as # 4. RECOMMENDED SIGNAL CHAIN */
+/* Recognize numbered Markdown report headings */
 function splitSections(report){
  const text=String(report||'').replace(/\r/g,'').trim();
+
  const re=/^\s*#{0,6}\s*(?:\*\*)?(\d{1,2})[.)]\s+(.+?)(?:\*\*)?\s*$/gm;
  const hits=[...text.matchAll(re)];
+
  if(!hits.length)return[{title:'Full report',body:text}];
+
  const out=[];
+
  for(let i=0;i<hits.length;i++){
   const start=hits[i].index+hits[i][0].length;
   const end=i+1<hits.length?hits[i+1].index:text.length;
+
   out.push({
    title:cleanText(hits[i][2]),
    body:text.slice(start,end).trim()
   });
  }
+
  return out;
 }
 
 function renderBody(root,body){
  root.replaceChildren();
+
  const lines=String(body||'').split('\n');
  let chunk=[];
+
  function flush(){
-  if(chunk.length){root.append(makeBlock(chunk));chunk=[]}
+  if(chunk.length){
+   root.append(makeBlock(chunk));
+   chunk=[];
+  }
  }
+
  for(const line of lines){
-  if(!line.trim()){flush();continue}
+  if(!line.trim()){
+   flush();
+   continue;
+  }
+
   if(/^#{2,3}\s+/.test(line)){
    flush();
    const h=document.createElement('h3');
-   inline(h,line.replace(/^#{2,3}\s+/,''));root.append(h);
-  }else chunk.push(line);
+   inline(h,line.replace(/^#{2,3}\s+/,'')); 
+   root.append(h);
+  }else{
+   chunk.push(line);
+  }
  }
+
  flush();
+
  if(!root.children.length){
   const p=document.createElement('p');
-  p.className='empty';
+  p.className='small';
   p.textContent='No details were returned for this section.';
   root.append(p);
  }
- root.querySelectorAll('.report-block').forEach(block=>{
-  const text=block.textContent.toLowerCase();
-  for(const word of ['verified','reported','inferred','unknown']){
-   if(text.includes(word)){
-    const tag=document.createElement('span');
-    tag.className='labeltag '+word;
-    tag.textContent=word.toUpperCase();
-    block.prepend(tag);
-   }
-  }
- });
 }
 
 function showSections(report,panel){
  const tabs=document.createElement('div');
- tabs.className='tabbar';tabs.id='reportTabs';
+ tabs.className='tabbar';
+
  const content=document.createElement('div');
- content.id='analysisTabs';
  const sections=splitSections(report);
 
  sections.forEach((section,i)=>{
   const id='tone-section-'+i;
+
   const tab=document.createElement('button');
-  tab.type='button';tab.className='tab';
-  tab.id=id+'-tab';tab.setAttribute('role','tab');
-  tab.setAttribute('aria-controls',id);
+  tab.type='button';
+  tab.className='tab';
   tab.setAttribute('aria-selected',i===0?'true':'false');
   tab.textContent=section.title;
+
   tab.addEventListener('click',()=>{
-   [...tabs.children].forEach((el,j)=>el.setAttribute('aria-selected',j===i?'true':'false'));
-   [...content.children].forEach((el,j)=>el.classList.toggle('hidden',j!==i));
+   [...tabs.children].forEach((el,j)=>
+    el.setAttribute('aria-selected',j===i?'true':'false')
+   );
+   [...content.children].forEach((el,j)=>
+    el.classList.toggle('hidden',j!==i)
+   );
   });
+
   tabs.append(tab);
+
   const sectionPanel=document.createElement('div');
   sectionPanel.id=id;
   sectionPanel.className='tabcontent'+(i===0?'':' hidden');
-  sectionPanel.setAttribute('role','tabpanel');
-  sectionPanel.setAttribute('aria-labelledby',id+'-tab');
+
   renderBody(sectionPanel,section.body);
   content.append(sectionPanel);
  });
+
  panel.append(tabs,content);
 }
 
+/* GEAR CARD CLASSIFICATION */
+
 function getGearType(text){
  const t=text.toLowerCase();
- if(/guitar|prs|dean|fender|gibson|pickup/.test(t))return{type:'Guitar',icon:'🎸'};
- if(/pedal|overdrive|distortion|boost|gate/.test(t))return{type:'Pedal / Effect',icon:'🎛️'};
- if(/cabinet|speaker|4×12|4x12|ir loader|impulse response/.test(t))return{type:'Cabinet',icon:'📦'};
- if(/microphone|mic|recording/.test(t))return{type:'Recording',icon:'🎙️'};
- if(/reaper|eq|compressor|master|daw/.test(t))return{type:'Production',icon:'🎚️'};
- if(/amp|amplifier|head|fortin|randall|mesa|marshall|neural dsp|plugin/.test(t))return{type:'Amplifier / Plugin',icon:'🔊'};
+
+ if(/guitar|prs|dean|fender|gibson|pickup/.test(t))
+  return{type:'Guitar',icon:'🎸'};
+
+ if(/pedal|overdrive|distortion|boost|gate/.test(t))
+  return{type:'Pedal / Effect',icon:'🎛️'};
+
+ if(/cabinet|speaker|4×12|4x12|ir loader|impulse response/.test(t))
+  return{type:'Cabinet',icon:'📦'};
+
+ if(/microphone|mic|recording/.test(t))
+  return{type:'Recording',icon:'🎙️'};
+
+ if(/reaper|eq|compressor|master|daw/.test(t))
+  return{type:'Production',icon:'🎚️'};
+
+ if(/amp|amplifier|head|fortin|randall|mesa|marshall|neural dsp|plugin|nam profile/.test(t))
+  return{type:'Amplifier / Plugin',icon:'🔊'};
+
  return{type:'Gear / Setup',icon:'⚙️'};
 }
 
 function makeGearCard(text){
  const cleaned=cleanText(text)
   .replace(/^\d+[.)]\s*/,'')
-  .replace(/^\s*[-*]\s*/,'')
+  .replace(/^[-*•]\s*/,'')
   .trim();
+
  const info=getGearType(cleaned);
+
  const card=document.createElement('div');
  card.className='gear-card';
+
  const icon=document.createElement('div');
- icon.className='gear-icon';icon.textContent=info.icon;
+ icon.className='gear-icon';
+ icon.textContent=info.icon;
+
  const type=document.createElement('div');
- type.className='gear-type';type.textContent=info.type;
+ type.className='gear-type';
+ type.textContent=info.type;
+
  const name=document.createElement('div');
- name.className='gear-name';name.textContent=cleaned;
+ name.className='gear-name';
+ name.textContent=cleaned;
+
  card.append(icon,type,name);
  return card;
 }
 
 function buildChainGroup(title,items,container){
- if(!items.length)return;
+ const unique=[...new Set(items.map(x=>cleanText(x)).filter(Boolean))];
+ if(!unique.length)return;
+
  const group=document.createElement('div');
  group.className='chain-group';
+
  const heading=document.createElement('div');
- heading.className='chain-title';heading.textContent=title;
+ heading.className='chain-title';
+ heading.textContent=title;
+
  const chain=document.createElement('div');
  chain.className='chain';
- items.forEach(item=>chain.append(makeGearCard(item)));
- group.append(heading,chain);container.append(group);
+
+ unique.forEach(item=>chain.append(makeGearCard(item)));
+
+ group.append(heading,chain);
+ container.append(group);
 }
 
-/* FIXED: handles bold subheadings and numbered stages */
-function renderVisualChain(report){
+/* Extract gear even when the AI writes paragraphs instead of lists */
+function extractGearItems(text){
+ const lines=String(text||'').split(/\n+/);
+ const items=[];
+
+ for(let raw of lines){
+  let line=cleanText(raw)
+   .replace(/^#{1,6}\s*/,'')
+   .trim();
+
+  if(!line)continue;
+
+  if(/^(historical chain|modern recreation|signal chain|recommended gear)/i.test(line)){
+   continue;
+  }
+
+  line=line.replace(/^\d+[.)]\s*/,'').replace(/^[-*•]\s*/,'');
+
+  const pieces=line.split(/;\s+|(?<=\.)\s+(?=[A-Z])/);
+
+  for(const piece of pieces){
+   const item=piece.trim();
+
+   if(item.length<8)continue;
+
+   if(/^(verified|reported|inferred|unknown|evidence|source notes)/i.test(item)){
+    continue;
+   }
+
+   if(/guitar|pickup|amp|amplifier|cabinet|speaker|microphone|mic|pedal|plugin|neural dsp|fortin|randall|mesa|marshall|prs|dean|fender|gibson|nam profile|impulse response|reaper|overdrive|distortion|noise gate|equalizer|compressor/i.test(item)){
+    items.push(item);
+   }
+  }
+ }
+
+ return [...new Set(items)];
+}
+
+/* Read the signal-chain section and separate historical from modern */
+function renderVisualChain(report,structuredChain){
  const sections=splitSections(report);
  const signal=sections.find(s=>/signal chain/i.test(s.title));
+
+ const sourceText=[
+  signal?signal.body:'',
+  asText(structuredChain)
+ ].filter(Boolean).join('\n');
+
  const visual=document.createElement('section');
  visual.className='panel';
 
  const heading=document.createElement('div');
  heading.className='visual-heading';
- const title=document.createElement('div');
+
  const h=document.createElement('h2');
  h.textContent='🎛️ Visual Guitar Signal Chain';
+
  const p=document.createElement('p');
  p.className='small';
- p.textContent='Generic gear illustrations with researched brand and model names.';
- title.append(h,p);heading.append(title);visual.append(heading);
+ p.textContent='Gear stages extracted from the research report and signal-chain data.';
 
- if(!signal){
-  const empty=document.createElement('div');
-  empty.className='no-chain';
-  empty.textContent='No signal-chain section was found in the report.';
-  visual.append(empty);
-  return visual;
- }
+ heading.append(h,p);
+ visual.append(heading);
 
- let historical=[],modern=[],current='';
- const lines=signal.body.split('\n');
+ let historical=[];
+ let modern=[];
+ let current='';
 
- for(const raw of lines){
-  const line=raw.trim();
+ for(const raw of sourceText.split('\n')){
+  const line=cleanText(raw).trim();
   if(!line)continue;
 
-  const headingText=cleanText(line)
-   .replace(/^#{1,6}\s*/,'')
-   .replace(/^[-*]\s*/,'')
-   .toLowerCase();
-
-  if(/historical chain/.test(headingText)){
-   current='historical';continue;
-  }
-  if(/modern recreation/.test(headingText)){
-   current='modern';continue;
+  if(/historical chain|original recording|documented chain/i.test(line)){
+   current='historical';
+   continue;
   }
 
-  if(/^\d+[.)]\s+/.test(line)){
-   if(current==='historical')historical.push(line);
-   if(current==='modern')modern.push(line);
+  if(/modern recreation|practical recreation|recommended recreation/i.test(line)){
+   current='modern';
+   continue;
+  }
+
+  if(/^(?:modern|historical)\s*:/i.test(line)){
+   current=/^modern/i.test(line)?'modern':'historical';
+  }
+
+  if(current==='historical'){
+   historical.push(...extractGearItems(line));
+  }else if(current==='modern'){
+   modern.push(...extractGearItems(line));
   }
  }
 
- buildChainGroup('HISTORICAL GEAR CHAIN',historical,visual);
- buildChainGroup('MODERN RECREATION CHAIN',modern,visual);
+ /* If the headings are absent, use the signal-chain section as a fallback */
+ if(!historical.length&&!modern.length&&signal){
+  const fallback=extractGearItems(signal.body);
+  if(fallback.length){
+   buildChainGroup('GEAR MENTIONED IN SIGNAL CHAIN',fallback,visual);
+  }
+ }else{
+  buildChainGroup('HISTORICAL GEAR CHAIN',historical,visual);
+  buildChainGroup('MODERN RECREATION CHAIN',modern,visual);
+ }
 
- if(!historical.length&&!modern.length){
+ if(!historical.length&&!modern.length&&(!signal||!sourceText)){
   const empty=document.createElement('div');
   empty.className='no-chain';
-  empty.textContent='The signal-chain section was found, but no numbered gear stages were detected.';
+  empty.textContent='No signal-chain gear details were returned by the report.';
+  visual.append(empty);
+ }else if(!historical.length&&!modern.length){
+  const empty=document.createElement('div');
+  empty.className='no-chain';
+  empty.textContent='No recognizable gear details were found. Check the Detailed Research tab for the original text.';
   visual.append(empty);
  }
 
  const note=document.createElement('div');
  note.className='chain-note';
- note.textContent='These cards display the gear described in the report. They do not independently verify that the gear was used on the original recording.';
+ note.textContent='These cards display equipment mentioned in the research. They do not independently prove that the equipment was used on the original recording.';
  visual.append(note);
+
  return visual;
 }
 
-/* NEW: separate recommended plugin and gear cards */
-function renderRecommendedGear(report){
+/* Dedicated Neural DSP and product recommendations */
+function renderRecommendedGear(report,neuralData,chainData){
  const sections=splitSections(report);
- const gearSection=sections.find(s=>
-  /amp sim|nam match|neural dsp|plugin|recommended gear|product/i.test(s.title)
+
+ const matching=sections.filter(s=>
+  /neural dsp|amp sim|nam match|plugin|recommended gear|product|modern recreation/i.test(s.title)
  );
+
+ const text=[
+  ...matching.map(s=>s.body),
+  asText(neuralData),
+  asText(chainData)
+ ].filter(Boolean).join('\n');
+
+ const items=extractGearItems(text);
 
  const visual=document.createElement('section');
  visual.className='panel';
 
  const h=document.createElement('h2');
  h.textContent='🛒 Recommended Gear & Plugins';
+
  const p=document.createElement('p');
  p.className='small';
- p.textContent='Suggested software, amp models and gear mentioned in the research.';
+ p.textContent='Software, amp simulators, NAM profiles, cabinets and gear recommendations found in the report.';
+
  visual.append(h,p);
-
- let items=[];
-
- if(gearSection){
-  items=gearSection.body.split('\n').filter(line=>
-   /^\s*(?:\d+[.)]|[-*])\s+/.test(line.trim())
-  );
- }
-
- if(!items.length){
-  const signal=sections.find(s=>/signal chain/i.test(s.title));
-  if(signal){
-   let modern=false;
-   signal.body.split('\n').forEach(line=>{
-    const clean=cleanText(line).toLowerCase();
-    if(/modern recreation/.test(clean)){modern=true;return}
-    if(/historical chain/.test(clean)){modern=false;return}
-    if(modern&&/neural dsp|nam|plugin|amp sim|ir loader|cabinet|fortin|nolly|randall|mesa|marshall/.test(clean)){
-     if(/^\s*(?:\d+[.)]|[-*])\s+/.test(line.trim()))items.push(line);
-    }
-   });
-  }
- }
 
  if(items.length){
   const chain=document.createElement('div');
@@ -413,14 +617,15 @@ function renderRecommendedGear(report){
  }else{
   const empty=document.createElement('div');
   empty.className='no-chain';
-  empty.textContent='No specific recommended products or plugins were returned in this report.';
+  empty.textContent='No specific gear or plugin recommendations were returned. Check the Neural DSP section of the report.';
   visual.append(empty);
  }
 
  const note=document.createElement('div');
  note.className='chain-note';
- note.textContent='Recommendations are suggestions, not proof of the equipment used on the original recording.';
+ note.textContent='Recommendations are suggestions. They are not proof of equipment used on the original recording.';
  visual.append(note);
+
  return visual;
 }
 
@@ -428,29 +633,45 @@ function renderRecommendedGear(report){
 
 form.addEventListener('submit',async e=>{
  e.preventDefault();
+
  const artist=document.getElementById('artist').value.trim();
  const album=document.getElementById('album').value.trim();
  const song=document.getElementById('song').value.trim();
+
  if(!artist)return;
 
  button.disabled=true;
  button.textContent='Researching…';
+
  statusBox.textContent='Gathering sources and building your report. This can take a little while.';
 
  const reportPanel=document.getElementById('reportPanel');
  reportPanel.classList.add('hidden');
  reportPanel.replaceChildren();
+
  document.getElementById('sourcesPanel').classList.add('hidden');
 
  try{
   const params=new URLSearchParams({artist,album,song});
   const response=await fetch(`${API}/api/research?${params}`);
-  if(!response.ok)throw new Error(`Server returned ${response.status}`);
-  const data=await response.json();
-  const report=data.analysis||'No AI analysis was returned.';
 
-  reportPanel.append(renderVisualChain(report));
-  reportPanel.append(renderRecommendedGear(report));
+  if(!response.ok){
+   throw new Error(`Server returned ${response.status}`);
+  }
+
+  const data=await response.json();
+
+  const report=asText(data.analysis)||'No AI analysis was returned.';
+  const chainData=data.signal_chain;
+  const neuralData=data.neural_dsp;
+
+  reportPanel.append(
+   renderVisualChain(report,chainData)
+  );
+
+  reportPanel.append(
+   renderRecommendedGear(report,neuralData,chainData)
+  );
 
   const reportHeading=document.createElement('h2');
   reportHeading.textContent='📚 Detailed Research';
@@ -462,6 +683,7 @@ form.addEventListener('submit',async e=>{
   reportPanel.append(intro);
 
   showSections(report,reportPanel);
+
   reportPanel.classList.remove('hidden');
 
   const sourceRoot=document.getElementById('sources');
@@ -470,24 +692,35 @@ form.addEventListener('submit',async e=>{
   (data.results||[]).forEach(item=>{
    const div=document.createElement('div');
    div.className='result';
+
    const a=document.createElement('a');
-   a.href=item.url;a.target='_blank';
+   a.href=item.url;
+   a.target='_blank';
    a.rel='noopener noreferrer';
    a.textContent=item.title||item.url;
+
    const p=document.createElement('p');
    p.textContent=item.snippet||'';
+
    const status=document.createElement('p');
    status.className='small';
    status.textContent=item.page_status||'Search result';
+
    div.append(a,p,status);
    sourceRoot.append(div);
   });
 
-  document.getElementById('sourcesPanel').classList.toggle('hidden',!(data.results||[]).length);
-  statusBox.textContent=`Research complete. ${data.result_count||0} source leads gathered.`;
+  document.getElementById('sourcesPanel').classList.toggle(
+   'hidden',!(data.results||[]).length
+  );
+
+  statusBox.textContent=
+   `Research complete. ${data.result_count||0} source leads gathered.`;
 
  }catch(err){
-  statusBox.textContent='Research failed: '+err.message+'\nTry again in a minute. The free server may need time to wake up.';
+  statusBox.textContent=
+   'Research failed: '+err.message+
+   '\nTry again in a minute. The free server may need time to wake up.';
  }finally{
   button.disabled=false;
   button.textContent='Research guitar tone';
