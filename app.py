@@ -5,10 +5,12 @@ import re
 
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from ddgs import DDGS
 from google import genai
+from google.genai import types
 
-app = FastAPI(title="ToneHunter AI", version="0.4")
+app = FastAPI(title="ToneHunter AI", version="0.5")
 
 app.add_middleware(
     CORSMiddleware,
@@ -17,7 +19,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MODEL = "gemini-3.8-flash"
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+BACKUP_MODEL = os.getenv("GEMINI_BACKUP_MODEL", "")
 
 
 @app.get("/")
@@ -25,7 +28,7 @@ def home():
     return {
         "app": "ToneHunter AI",
         "status": "live",
-        "version": "0.4"
+        "version": "0.5"
     }
 
 
@@ -34,8 +37,10 @@ def health():
     return {
         "ok": True,
         "app": "ToneHunter AI",
-        "version": "0.4",
-        "gemini_configured": bool(os.getenv("GEMINI_API_KEY"))
+        "version": "0.5",
+        "gemini_configured": bool(os.getenv("GEMINI_API_KEY")),
+        "primary_model": MODEL,
+        "backup_model_configured": bool(BACKUP_MODEL)
     }
 
 
@@ -48,14 +53,11 @@ def search_web(artist, album, song):
         f'{artist} "{album}" guitar cabinet microphone',
         f'{artist} {song} guitar tone equipment',
 
-        # Neural DSP research
         f'Neural DSP best plugin for {artist} {album} guitar tone',
         f'Neural DSP amp models channels plugin documentation',
         f'Neural DSP plugin effects signal chain controls manual',
         f'Neural DSP Archetype amp models cabinet microphones',
-        f'Neural DSP plugin presets guitar tone {artist}',
 
-        # NAM and cabinet research
         f'site:tone3000.com {artist} {album} guitar NAM',
         f'site:tone3000.com {artist} guitar amp profile',
         f'guitar cabinet IR matching {artist} {album}',
@@ -67,7 +69,7 @@ def search_web(artist, album, song):
     with DDGS() as ddgs:
         for query in searches:
             try:
-                for item in ddgs.text(query, max_results=5):
+                for item in ddgs.text(query, max_results=4):
                     url = item.get("href", "")
 
                     if url and url not in seen:
@@ -95,14 +97,27 @@ def analyze_with_gemini(artist, album, song, results):
             "Gemini is not configured. Check GEMINI_API_KEY in Render."
         )
 
-    client = genai.Client(api_key=key)
+    client = genai.Client(
+        api_key=key,
+        http_options=types.HttpOptions(
+            timeout=120000,
+            retry_options=types.HttpRetryOptions(
+                attempts=4,
+                initial_delay=2.0,
+                max_delay=20.0,
+                exp_base=2.0,
+                jitter=1.0,
+                http_status_codes=[408, 429, 500, 502, 503, 504]
+            )
+        )
+    )
 
     source_text = "\n\n".join(
         f"SOURCE {i+1}\n"
         f"TITLE: {r['title']}\n"
         f"URL: {r['url']}\n"
-        f"SNIPPET: {r['snippet']}"
-        for i, r in enumerate(results[:45])
+        f"SNIPPET: {r['snippet'][:700]}"
+        for i, r in enumerate(results[:25])
     )
 
     prompt = f"""
@@ -114,68 +129,31 @@ Artist: {artist}
 Album: {album or 'Not specified'}
 Song: {song or 'Not specified'}
 
-Your job is to research the original recorded guitar tone
-and develop practical modern recreations.
-
-IMPORTANT:
-Research Neural DSP products as a major part of this task.
+Research original recorded guitar tones and develop
+practical modern recreations.
 
 NEURAL DSP RESEARCH
 
-1. Identify the Neural DSP plugins that could recreate
-   the target guitar tone.
-
+1. Identify Neural DSP plugins suitable for this tone.
 2. Rank the best plugin matches.
-
-3. Identify the exact amp model and channel within
-   the recommended plugin.
-
-4. Identify the actual controls and effects available
-   in that plugin.
-
+3. Identify exact amp model and channel when supported.
+4. Identify actual controls and effects in that plugin.
 5. Build a complete internal Neural DSP signal chain.
-
-6. Include practical starting settings for:
-   - Input gate
-   - Compressor
-   - Overdrive or boost
-   - Amp gain
-   - Bass
-   - Midrange
-   - Treble
-   - Presence
-   - Depth or resonance, if available
-   - Cabinet
-   - Speaker
-   - Microphone
-   - Microphone position
-   - Post-processing effects
-
-7. Never invent controls or amp models.
-   Only recommend features supported by the actual plugin.
-
-8. If the exact plugin configuration cannot be verified,
-   clearly label it as a suggested starting point.
-
+6. Give practical starting settings for gate, compressor,
+   overdrive, gain, EQ, presence, depth, cabinet and effects.
+7. Never invent controls, models or features.
+8. Label unverified settings as suggested starting points.
 9. Compare alternative Neural DSP plugins when useful.
 
-SIGNAL CHAIN GRAPHIC DATA
+SIGNAL CHAIN DATA
 
-Create a structured signal chain that can be displayed
-as a visual diagram on the ToneHunter website.
+Create structured signal chain stages for a visual diagram.
+Include stage number, name, equipment, settings, status
+(Historical or Suggested), and evidence classification.
 
-Include:
-- Stage number
-- Equipment or plugin name
-- Specific model
-- Settings
-- Historical or suggested status
-- Evidence classification
+Separate historical physical gear from modern virtual chains.
 
-Separate physical gear chains from virtual plugin chains
-when they differ.
-
-RESEARCH REPORT
+REPORT
 
 Return exactly eight numbered headings:
 
@@ -183,37 +161,24 @@ Return exactly eight numbered headings:
 Describe gain, attack, sustain, EQ, ambience and playing style.
 
 2. HISTORICAL GEAR
-Separate:
-Guitars & pickups
-Amplifiers
-Cabinets & speakers
-Pedals & effects
-Recording & microphones
+Separate guitars and pickups, amplifiers, cabinets and
+speakers, pedals and effects, recording and microphones.
 
 3. EVIDENCE & CONFIDENCE
-Separate:
-Strong support
-Reported claims
-Inferences
-Unknowns
+Separate strong support, reported claims, inferences
+and unknowns.
 
 4. RECOMMENDED SIGNAL CHAIN
-Give the original historical chain where supported
-and a modern recreation with practical settings.
+Give historical equipment where supported and a modern
+recreation with practical starting settings.
 
 5. AMP SIM & NAM MATCHES
-Include a dedicated Neural DSP subsection:
-Best plugin match
-Exact amp model and channel
-Internal effects chain
-Suggested settings
-Alternative plugins
-Limitations and confidence
-
-Then include NAM profile matches and actual supported URLs.
+Include Neural DSP plugin, amp model, channel, internal
+effects chain, settings, alternatives and confidence.
+Include actual supported NAM profile URLs.
 
 6. CABINET IR MATCHES
-Identify actual matching cabinet IR pages when supported.
+Identify actual cabinet IR pages when supported.
 Never invent download links.
 
 7. REAPER SETUP
@@ -224,23 +189,12 @@ Give a concise, usable recreation recipe.
 
 EVIDENCE RULES
 
-Use these labels:
-VERIFIED
-REPORTED
-INFERRED
-UNKNOWN
-
-Never invent equipment, interviews, quotes, sources,
-product features, amp models, profile pages or URLs.
-
-Search snippets are research leads, not definitive proof.
-
-Distinguish original historical equipment from modern
-substitutes.
-
-Keep the report mobile-friendly.
-Use short paragraphs and individual bullet points.
-Avoid giant blocks of text.
+Use VERIFIED, REPORTED, INFERRED or UNKNOWN.
+Never invent gear, interviews, quotes, sources, controls,
+amp models, profile pages or URLs.
+Search snippets are leads, not definitive proof.
+Distinguish historical equipment from modern substitutes.
+Keep paragraphs short and use individual bullet points.
 
 RESEARCH SOURCES
 
@@ -248,7 +202,7 @@ RESEARCH SOURCES
 
 STRUCTURED OUTPUT
 
-After the report, return a JSON object with these keys:
+Return valid JSON only, with these keys:
 
 {{
   "analysis": "Complete eight-section Markdown report",
@@ -281,48 +235,71 @@ After the report, return a JSON object with these keys:
   ]
 }}
 
-Return valid JSON only.
-Do not surround the JSON with Markdown fences.
+Return JSON only. No Markdown fences.
 """
 
-    response = client.models.generate_content(
-        model=MODEL,
-        contents=prompt,
-        config={"response_mime_type": "application/json"}
+    models_to_try = [MODEL]
+
+    if BACKUP_MODEL and BACKUP_MODEL != MODEL:
+        models_to_try.append(BACKUP_MODEL)
+
+    errors = []
+
+    for model_name in models_to_try:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config={
+                    "response_mime_type": "application/json"
+                }
+            )
+
+            raw = response.text or ""
+
+            raw = re.sub(
+                r"^```(?:json)?\s*|\s*```$",
+                "",
+                raw.strip()
+            )
+
+            data = json.loads(raw)
+
+            if not isinstance(data, dict):
+                raise ValueError(
+                    "Gemini returned an invalid research format."
+                )
+
+            analysis = data.get("analysis", "")
+
+            if not isinstance(analysis, str) or not analysis:
+                raise ValueError("Research report was missing.")
+
+            neural_dsp = data.get("neural_dsp", {})
+            signal_chain = data.get("signal_chain", [])
+
+            if not isinstance(neural_dsp, dict):
+                neural_dsp = {}
+
+            if not isinstance(signal_chain, list):
+                signal_chain = []
+
+            return {
+                "analysis": analysis,
+                "neural_dsp": neural_dsp,
+                "signal_chain": signal_chain,
+                "model_used": model_name
+            }
+
+        except Exception as error:
+            errors.append(
+                f"{model_name}: {str(error)[:250]}"
+            )
+
+    raise RuntimeError(
+        "All configured Gemini models failed. "
+        + " | ".join(errors)
     )
-
-    raw = response.text or ""
-
-    raw = re.sub(
-        r"^```(?:json)?\s*|\s*```$",
-        "",
-        raw.strip()
-    )
-
-    data = json.loads(raw)
-
-    if not isinstance(data, dict):
-        raise ValueError("Gemini returned an invalid research format.")
-
-    analysis = data.get("analysis", "")
-
-    if not isinstance(analysis, str) or not analysis:
-        raise ValueError("Research report was missing.")
-
-    neural_dsp = data.get("neural_dsp", {})
-    signal_chain = data.get("signal_chain", [])
-
-    if not isinstance(neural_dsp, dict):
-        neural_dsp = {}
-
-    if not isinstance(signal_chain, list):
-        signal_chain = []
-
-    return {
-        "analysis": analysis,
-        "neural_dsp": neural_dsp,
-        "signal_chain": signal_chain
-    }
 
 
 @app.get("/api/research")
@@ -349,12 +326,13 @@ def research(
         return {
             "ok": True,
             "app": "ToneHunter AI",
-            "version": "0.4",
+            "version": "0.5",
             "subject": f"{artist} {album} {song}".strip(),
             "result_count": len(results),
             "analysis": report["analysis"],
             "neural_dsp": report["neural_dsp"],
             "signal_chain": report["signal_chain"],
+            "model_used": report["model_used"],
             "evidence_note": (
                 "Search results are research leads. "
                 "Verify claims in the linked sources."
@@ -365,21 +343,25 @@ def research(
 
     except Exception as error:
 
-        return {
-            "ok": False,
-            "app": "ToneHunter AI",
-            "version": "0.4",
-            "subject": f"{artist} {album} {song}".strip(),
-            "result_count": len(results),
-            "analysis": (
-                "AI research could not be completed. "
-                f"Error: {str(error)[:300]}"
-            ),
-            "neural_dsp": {},
-            "signal_chain": [],
-            "results": results,
-            "warnings": ["AI analysis failed."]
-        }
+        return JSONResponse(
+            status_code=503,
+            content={
+                "ok": False,
+                "app": "ToneHunter AI",
+                "version": "0.5",
+                "subject": f"{artist} {album} {song}".strip(),
+                "result_count": len(results),
+                "analysis": (
+                    "AI research is temporarily unavailable. "
+                    "Please try again shortly. "
+                    f"Details: {str(error)[:500]}"
+                ),
+                "neural_dsp": {},
+                "signal_chain": [],
+                "results": results,
+                "warnings": ["AI analysis failed."]
+            }
+        )
 
 
 @app.post("/api/research")
@@ -388,11 +370,14 @@ def research_post(data: dict):
     artist = str(data.get("artist", "")).strip()
 
     if not artist:
-        return {
-            "ok": False,
-            "analysis": "Please provide an artist name.",
-            "warnings": ["Artist is required."]
-        }
+        return JSONResponse(
+            status_code=400,
+            content={
+                "ok": False,
+                "analysis": "Please provide an artist name.",
+                "warnings": ["Artist is required."]
+            }
+        )
 
     return research(
         artist=artist,
