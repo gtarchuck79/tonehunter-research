@@ -13,16 +13,20 @@ from urllib.parse import urlparse, urljoin
 from html import unescape
 from html.parser import HTMLParser
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from ddgs import DDGS
-from google import genai
-from google.genai import types
 from pypdf import PdfReader
 
 
-app = FastAPI(title="ToneHunter AI", version="0.13")
+# ============================================================
+# APPLICATION
+# ============================================================
+
+VERSION = "0.14"
+
+app = FastAPI(title="ToneHunter AI", version=VERSION)
 
 app.add_middleware(
     CORSMiddleware,
@@ -37,7 +41,7 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 MAX_SOURCES = 12
 MAX_PAGE_FETCHES = 6
 MAX_PAGE_TEXT = 1800
-MAX_DOWNLOAD_SIZE = 1000000
+MAX_DOWNLOAD_SIZE = 1_000_000
 PAGE_TIMEOUT = 10
 
 AMPLITUBE_PDF_URL = (
@@ -57,6 +61,7 @@ AMPLITUBE_ADVERTISED_COUNTS = {
     "RACK": 48,
     "ROOM": 8,
 }
+
 AMPLITUBE_EXPECTED_TOTAL = 435
 
 NEURAL_CATALOG_URL = "https://neuraldsp.com/plugins"
@@ -131,7 +136,7 @@ def home():
     return {
         "app": "ToneHunter AI",
         "status": "live",
-        "version": "0.13",
+        "version": VERSION,
         "catalog": "/api/catalog",
     }
 
@@ -141,7 +146,7 @@ def health():
     return {
         "ok": True,
         "app": "ToneHunter AI",
-        "version": "0.13",
+        "version": VERSION,
         "gemini_configured": bool(os.getenv("GEMINI_API_KEY")),
         "groq_configured": bool(os.getenv("GROQ_API_KEY")),
         "primary_model": MODEL,
@@ -308,7 +313,7 @@ def safe_download(url, max_bytes=MAX_DOWNLOAD_SIZE, accept="*/*"):
         url,
         headers={
             "User-Agent": (
-                "Mozilla/5.0 (compatible; ToneHunterAI/0.13; "
+                f"Mozilla/5.0 (compatible; ToneHunterAI/{VERSION}; "
                 "+https://tonehunter-research.onrender.com)"
             ),
             "Accept": accept,
@@ -786,7 +791,8 @@ def load_amplitube_catalog(force=False):
             }
 
             return fallback
-            
+
+
 # ============================================================
 # NEURAL DSP CATALOG
 # ============================================================
@@ -964,7 +970,7 @@ def get_catalog_bundle(force=False):
 
     return {
         "ok": True,
-        "catalog_version": "0.13",
+        "catalog_version": VERSION,
         "user_profile": {
             "amplitube_edition": "AmpliTube 5 MAX",
             "preferred_neural_version_policy": (
@@ -1128,9 +1134,28 @@ def validate_neural_recommendations(neural_dsp, catalog_bundle):
 
     warnings = []
 
+    # Accept the older "recommendations" array format too.
+    recommendations = neural_dsp.get("recommendations", [])
+
+    if not isinstance(recommendations, list):
+        recommendations = []
+
     recommended = str(
         neural_dsp.get("recommended_plugin", "") or ""
     ).strip()
+
+    if not recommended and recommendations:
+        first = recommendations[0]
+
+        if isinstance(first, dict):
+            recommended = str(
+                first.get("name")
+                or first.get("plugin")
+                or first.get("product")
+                or ""
+            ).strip()
+        else:
+            recommended = str(first).strip()
 
     matched = canonical_neural_product(recommended, lookup)
 
@@ -1168,6 +1193,18 @@ def validate_neural_recommendations(neural_dsp, catalog_bundle):
     if not isinstance(alternatives, list):
         alternatives = []
 
+    # Also extract alternatives from the recommendations array.
+    for recommendation in recommendations[1:]:
+        if isinstance(recommendation, dict):
+            alternatives.append(
+                recommendation.get("name")
+                or recommendation.get("plugin")
+                or recommendation.get("product")
+                or ""
+            )
+        else:
+            alternatives.append(str(recommendation))
+
     verified_alternatives = []
     rejected_alternatives = []
 
@@ -1188,7 +1225,10 @@ def validate_neural_recommendations(neural_dsp, catalog_bundle):
         if match:
             canonical_name = match["name"]
 
-            if canonical_name not in verified_alternatives:
+            if (
+                canonical_name != neural_dsp["recommended_plugin"]
+                and canonical_name not in verified_alternatives
+            ):
                 verified_alternatives.append(canonical_name)
 
         elif candidate_name:
@@ -1279,8 +1319,6 @@ def source_relevance(item, artist, album, song, query):
     if "site:" in query_lower and artist_match:
         score += 2
 
-    # Do not reject every result that lacks the artist name.
-    # Search engines sometimes return useful pages with incomplete snippets.
     if not artist_match:
         if album_words and any(word in combined for word in album_words):
             score += 1
@@ -1341,7 +1379,6 @@ def search_web(artist, album, song):
     candidates = []
     seen = set()
 
-    # Automatic mode first. Specific backends are fallbacks.
     backend_attempts = ["auto", "bing", "google", "brave"]
 
     for backend in backend_attempts:
@@ -1351,7 +1388,6 @@ def search_web(artist, album, song):
         diagnostics["backends_attempted"].append(backend)
         backend_count = 0
 
-        # Limit fallback work to avoid making every request excessively slow.
         if backend == "auto":
             query_batch = searches[:8]
         elif backend == "bing":
@@ -1417,8 +1453,6 @@ def search_web(artist, album, song):
                                 query,
                             )
 
-                            # Keep artist matches even if the snippet
-                            # contains very little gear terminology.
                             combined = (
                                 title + " " + snippet
                             ).lower()
@@ -1471,8 +1505,6 @@ def search_web(artist, album, song):
 
         diagnostics["backend_results"][backend] = backend_count
 
-        # If the automatic search produced enough sources,
-        # do not hammer the other backends.
         if backend == "auto" and len(candidates) >= 6:
             break
 
@@ -1544,11 +1576,16 @@ def research_source_pages(results):
     return fetched_count
 
 
+# ============================================================
+# AI PROMPT
+# ============================================================
+
 def build_catalog_prompt_context(bundle):
     lines = []
 
     neural = bundle.get("neural_dsp", {})
     neural_products = neural.get("products", [])
+
     neural_names = [
         item.get("name", "")
         for item in neural_products
@@ -1601,11 +1638,20 @@ def build_prompt(artist, album, song, results, catalog_context=""):
     source_sections = []
 
     for item in results:
-        source_id = item.get("id", "")
+        source_id = (
+            item.get("source_id")
+            or item.get("id", "")
+        )
+
         title = item.get("title", "Untitled")
         domain = item.get("domain", "")
         url = item.get("url", "")
-        query = item.get("query", "")
+
+        query = (
+            item.get("search_query")
+            or item.get("query", "")
+        )
+
         status = item.get("page_status", "not fetched")
         snippet = item.get("snippet", "")
         page_text = item.get("page_text", "")
@@ -1690,51 +1736,28 @@ IMPORTANT EVIDENCE RULES:
 WRITE THE REPORT USING THESE EIGHT SECTIONS:
 
 # 1. TONE OVERVIEW
-Describe the audible characteristics:
-- Gain and saturation
-- Low-end response
-- Midrange character
-- High-frequency character
-- Pick attack and dynamics
-- Sustain and compression
-- Stereo image and layering
-- Overall production character
+Describe gain, saturation, low-end response, midrange, high
+frequencies, pick attack, dynamics, sustain, compression,
+stereo image, layering, and production character.
 
-Clearly label observations as inferred when they are not
-directly supported by sources.
+Label observations as inferred when not directly supported.
 
 # 2. HISTORICAL GEAR
-Investigate, where evidence exists:
-- Guitars and guitar models
-- Pickups
-- Tunings
-- Strings and gauges
-- Amplifiers
-- Preamps and power amps
-- Cabinets and speakers
-- Pedals and effects
-- Microphones
-- Recording and mixing techniques
+Investigate guitars, pickups, tunings, strings, amplifiers,
+preamps, power amps, cabinets, speakers, pedals, effects,
+microphones, recording, and mixing techniques.
 
 For every item, state whether it is reported, verified,
 inferred, or unknown. Include source citations.
 
 # 3. EVIDENCE & CONFIDENCE
 Explain which findings have strong evidence and which are
-uncertain.
-
-Identify:
-- Direct artist or engineer statements
-- Interviews
-- Studio documentation
-- Reliable secondary reporting
-- Inferences based on sound
-- Missing information
-
-Do not exaggerate confidence.
+uncertain. Identify direct artist or engineer statements,
+interviews, studio documentation, secondary reporting,
+inferences, and missing information.
 
 # 4. RECOMMENDED SIGNAL CHAIN
-Provide two separate chains:
+Provide two separate chains.
 
 A. Historically grounded chain:
 Only include equipment supported by evidence. Mark unknown
@@ -1748,60 +1771,33 @@ Include gain staging and useful starting-point guidance.
 
 # 5. AMP SIM & NAM MATCHES
 Recommend appropriate Neural DSP products from the supplied
-catalog only.
+catalog only. Discuss useful NAM profile search targets.
 
-Also discuss useful NAM profile search targets when applicable.
-
-For each recommendation, explain:
-- Why it fits the tone
-- What part of the sound it can reproduce
-- What it cannot reproduce by itself
-- Whether the recommendation is verified or an inference
+Explain why each recommendation fits, what it reproduces,
+what it cannot reproduce, and whether it is verified or inferred.
 
 Never invent a specific NAM profile.
 
 # 6. CABINET IR MATCHES
 Describe suitable cabinet and speaker characteristics.
+Recommend IR search terms based on cabinet type, speaker type,
+microphone, microphone position, and recording character.
 
-Recommend IR search terms based on:
-- Cabinet type
-- Speaker type
-- Microphone
-- Microphone position
-- Recording character
-
-Only identify a specific IR as available if the supplied
-research actually verifies it.
+Only identify a specific IR as available if supplied research
+actually verifies it.
 
 # 7. REAPER SETUP
-Provide a practical Reaper track and bus arrangement.
-
-Include:
-- Guitar track setup
-- Double-tracking and panning
-- Quad tracking where appropriate
-- Amp simulator placement
-- Cabinet or IR placement
-- EQ and filtering
-- Compression if appropriate
-- Reverb and delay sends
-- Guitar bus processing
-- Master-bus considerations
+Provide a practical track and bus arrangement, including
+guitar tracks, double tracking, panning, quad tracking where
+appropriate, amp simulation, IR placement, EQ, filtering,
+compression, effects sends, guitar bus, and master bus.
 
 Give useful starting points, not falsely precise settings.
 
 # 8. FINAL TONE RECIPE
-Provide a concise, practical recipe that the user can follow.
-
-Include:
-- Guitar and pickup starting point
-- Tuning
-- Playing technique
-- Amp or plugin choice
-- Gain and EQ starting points
-- Cabinet and IR direction
-- Track layering
-- Reaper processing
+Provide a concise practical recipe with guitar and pickup,
+tuning, playing technique, amp/plugin choice, gain and EQ,
+cabinet and IR direction, track layering, and Reaper processing.
 
 Separate confirmed facts from recreation choices.
 
@@ -1825,13 +1821,9 @@ Use exactly this general structure:
     }}
   ],
   "neural_dsp": {{
-    "recommendations": [
-      {{
-        "name": "Exact catalog product name",
-        "reason": "Why it is suitable.",
-        "confidence": "INFERRED"
-      }}
-    ]
+    "recommended_plugin": "Exact catalog product name or UNKNOWN",
+    "alternatives": [],
+    "limitations": []
   }},
   "signal_chain": {{
     "historical": [],
@@ -1846,6 +1838,10 @@ The JSON must be syntactically valid.
 """
 
 
+# ============================================================
+# REPORT VALIDATION
+# ============================================================
+
 def validate_report(data, results, model_name, catalog_bundle=None):
     warnings = []
 
@@ -1857,10 +1853,11 @@ def validate_report(data, results, model_name, catalog_bundle=None):
     if not isinstance(analysis, str) or not analysis.strip():
         raise ValueError("AI response did not contain a valid analysis.")
 
+    # Search results use source_id, not id.
     valid_ids = {
-        item.get("id")
+        item.get("source_id") or item.get("id")
         for item in results
-        if item.get("id")
+        if item.get("source_id") or item.get("id")
     }
 
     def replace_invalid_citations(match):
@@ -1908,24 +1905,35 @@ def validate_report(data, results, model_name, catalog_bundle=None):
         neural_dsp = {}
         warnings.append("Invalid Neural DSP recommendation structure.")
 
-    neural_dsp = validate_neural_recommendations(
+    # This function returns BOTH the validated dictionary and warnings.
+    neural_dsp, neural_warnings = validate_neural_recommendations(
         neural_dsp,
         catalog_bundle
     )
+
+    warnings.extend(neural_warnings)
 
     signal_chain = data.get("signal_chain", {})
 
     if not isinstance(signal_chain, dict):
         signal_chain = {}
 
+    # The extractor uses descriptive status strings, not "fetched".
     fetched = sum(
         1 for item in results
-        if item.get("page_status") == "fetched"
+        if (
+            "extracted" in item.get("page_status", "").lower()
+            or "fetched" in item.get("page_status", "").lower()
+        )
     )
 
     failed = sum(
         1 for item in results
-        if item.get("page_status") == "failed"
+        if (
+            item.get("page_status", "").upper().startswith("HTTP")
+            or "failed" in item.get("page_status", "").lower()
+            or "could not be reached" in item.get("page_status", "").lower()
+        )
     )
 
     if not results:
@@ -1984,6 +1992,10 @@ def parse_report(raw, results, model_name, catalog_bundle=None):
     )
 
 
+# ============================================================
+# GEMINI AI
+# ============================================================
+
 def analyze_with_gemini(
     prompt,
     results,
@@ -2029,6 +2041,10 @@ def analyze_with_gemini(
         catalog_bundle
     )
 
+
+# ============================================================
+# GROQ BACKUP AI
+# ============================================================
 
 def analyze_with_groq(
     prompt,
@@ -2091,6 +2107,7 @@ def analyze_with_groq(
             "utf-8",
             errors="replace"
         )
+
         raise RuntimeError(
             f"Groq HTTP {exc.code}: {body[:1500]}"
         ) from exc
@@ -2114,16 +2131,19 @@ def analyze_with_groq(
     )
 
 
+# ============================================================
+# AI PROVIDER FALLBACK
+# ============================================================
+
 def analyze_with_ai(prompt, results, catalog_bundle=None):
     errors = []
 
     try:
-        report = analyze_with_gemini(
+        return analyze_with_gemini(
             prompt,
             results,
             catalog_bundle
         )
-        return report
 
     except Exception as exc:
         errors.append(f"Gemini: {exc}")
@@ -2134,9 +2154,11 @@ def analyze_with_ai(prompt, results, catalog_bundle=None):
             results,
             catalog_bundle
         )
+
         report["warnings"].append(
             "Gemini was unavailable. Groq backup was used."
         )
+
         return report
 
     except Exception as exc:
@@ -2146,6 +2168,10 @@ def analyze_with_ai(prompt, results, catalog_bundle=None):
         "All AI providers failed. " + " | ".join(errors)
     )
 
+
+# ============================================================
+# RESEARCH ENDPOINT
+# ============================================================
 
 @app.get("/api/research")
 def research(
@@ -2167,7 +2193,6 @@ def research(
         part for part in [artist, album, song] if part
     )
 
-    # Search now returns both the results and diagnostics.
     results, search_diagnostics = search_web(
         artist,
         album,
@@ -2181,14 +2206,10 @@ def research(
 
     except Exception as exc:
         catalog_bundle = {
-            "catalog_version": "0.13",
+            "catalog_version": VERSION,
             "neural_dsp": {
                 "products": [
-                    {
-                        "name": "Archetype: Nolly X",
-                        "slug": "archetype-nolly",
-                        "aliases": ["Archetype: Nolly"]
-                    }
+                    dict(NOLLY_X_PRODUCT)
                 ]
             },
             "amplitube": {
@@ -2226,7 +2247,7 @@ def research(
             content={
                 "ok": False,
                 "app": "ToneHunter AI",
-                "version": "0.13",
+                "version": VERSION,
                 "subject": subject,
                 "result_count": len(results),
                 "pages_fetched": fetched_count,
@@ -2270,7 +2291,7 @@ def research(
     return {
         "ok": True,
         "app": "ToneHunter AI",
-        "version": "0.13",
+        "version": VERSION,
         "subject": subject,
         "result_count": len(results),
         "pages_fetched": fetched_count,
@@ -2288,6 +2309,10 @@ def research(
     }
 
 
+# ============================================================
+# POST RESEARCH ENDPOINT
+# ============================================================
+
 @app.post("/api/research")
 def research_post(payload: dict):
     artist = str(payload.get("artist", "")).strip()
@@ -2300,10 +2325,17 @@ def research_post(payload: dict):
             detail="Artist is required."
         )
 
-    if len(artist) > 120 or len(album) > 120 or len(song) > 120:
+    if (
+        len(artist) > 120
+        or len(album) > 120
+        or len(song) > 120
+    ):
         raise HTTPException(
             status_code=400,
-            detail="Artist, album, and song fields must be 120 characters or less."
+            detail=(
+                "Artist, album, and song fields must be "
+                "120 characters or less."
+            )
         )
 
     return research(
@@ -2311,9 +2343,3 @@ def research_post(payload: dict):
         album=album,
         song=song
     )
-
-
-
-
-
-
