@@ -3,3 +3,4 @@ fastapi
 uvicorn
 ddgs
 google-genai
+pypdf
