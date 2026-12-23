@@ -173,16 +173,20 @@ function makeBlock(lines){
  return block;
 }
 
+/* FIXED: recognizes Markdown headings such as # 4. RECOMMENDED SIGNAL CHAIN */
 function splitSections(report){
  const text=String(report||'').replace(/\r/g,'').trim();
- const re=/^\s*(\d{1,2})[.)]\s+([^\n]+)\s*$/gm;
+ const re=/^\s*#{0,6}\s*(?:\*\*)?(\d{1,2})[.)]\s+(.+?)(?:\*\*)?\s*$/gm;
  const hits=[...text.matchAll(re)];
  if(!hits.length)return[{title:'Full report',body:text}];
  const out=[];
  for(let i=0;i<hits.length;i++){
   const start=hits[i].index+hits[i][0].length;
   const end=i+1<hits.length?hits[i+1].index:text.length;
-  out.push({title:cleanText(hits[i][2]),body:text.slice(start,end).trim()});
+  out.push({
+   title:cleanText(hits[i][2]),
+   body:text.slice(start,end).trim()
+  });
  }
  return out;
 }
@@ -253,21 +257,22 @@ function showSections(report,panel){
  panel.append(tabs,content);
 }
 
-/* VISUAL SIGNAL CHAIN */
-
 function getGearType(text){
  const t=text.toLowerCase();
  if(/guitar|prs|dean|fender|gibson|pickup/.test(t))return{type:'Guitar',icon:'🎸'};
  if(/pedal|overdrive|distortion|boost|gate/.test(t))return{type:'Pedal / Effect',icon:'🎛️'};
- if(/amp|amplifier|head|fortin|randall|mesa|marshall|neural dsp/.test(t))return{type:'Amplifier',icon:'🔊'};
  if(/cabinet|speaker|4×12|4x12|ir loader|impulse response/.test(t))return{type:'Cabinet',icon:'📦'};
  if(/microphone|mic|recording/.test(t))return{type:'Recording',icon:'🎙️'};
  if(/reaper|eq|compressor|master|daw/.test(t))return{type:'Production',icon:'🎚️'};
+ if(/amp|amplifier|head|fortin|randall|mesa|marshall|neural dsp|plugin/.test(t))return{type:'Amplifier / Plugin',icon:'🔊'};
  return{type:'Gear / Setup',icon:'⚙️'};
 }
 
 function makeGearCard(text){
- const cleaned=cleanText(text).replace(/^\d+[.)]\s*/,'').replace(/^\s*[-*]\s*/,'').trim();
+ const cleaned=cleanText(text)
+  .replace(/^\d+[.)]\s*/,'')
+  .replace(/^\s*[-*]\s*/,'')
+  .trim();
  const info=getGearType(cleaned);
  const card=document.createElement('div');
  card.className='gear-card';
@@ -293,11 +298,13 @@ function buildChainGroup(title,items,container){
  group.append(heading,chain);container.append(group);
 }
 
+/* FIXED: handles bold subheadings and numbered stages */
 function renderVisualChain(report){
  const sections=splitSections(report);
- const signal=sections.find(s=>s.title.toLowerCase().includes('signal chain'));
+ const signal=sections.find(s=>/signal chain/i.test(s.title));
  const visual=document.createElement('section');
  visual.className='panel';
+
  const heading=document.createElement('div');
  heading.className='visual-heading';
  const title=document.createElement('div');
@@ -311,34 +318,108 @@ function renderVisualChain(report){
  if(!signal){
   const empty=document.createElement('div');
   empty.className='no-chain';
-  empty.textContent='No signal-chain information was returned.';
-  visual.append(empty);return visual;
+  empty.textContent='No signal-chain section was found in the report.';
+  visual.append(empty);
+  return visual;
  }
 
- const lines=signal.body.split('\n');
  let historical=[],modern=[],current='';
+ const lines=signal.body.split('\n');
+
  for(const raw of lines){
   const line=raw.trim();
   if(!line)continue;
-  if(/historical chain/i.test(line)){current='historical';continue}
-  if(/modern recreation/i.test(line)){current='modern';continue}
+
+  const headingText=cleanText(line)
+   .replace(/^#{1,6}\s*/,'')
+   .replace(/^[-*]\s*/,'')
+   .toLowerCase();
+
+  if(/historical chain/.test(headingText)){
+   current='historical';continue;
+  }
+  if(/modern recreation/.test(headingText)){
+   current='modern';continue;
+  }
+
   if(/^\d+[.)]\s+/.test(line)){
    if(current==='historical')historical.push(line);
    if(current==='modern')modern.push(line);
   }
  }
+
  buildChainGroup('HISTORICAL GEAR CHAIN',historical,visual);
  buildChainGroup('MODERN RECREATION CHAIN',modern,visual);
 
  if(!historical.length&&!modern.length){
   const empty=document.createElement('div');
   empty.className='no-chain';
-  empty.textContent='The report did not provide numbered signal-chain stages.';
+  empty.textContent='The signal-chain section was found, but no numbered gear stages were detected.';
   visual.append(empty);
  }
+
  const note=document.createElement('div');
  note.className='chain-note';
- note.textContent='Evidence reminder: these cards reflect the generated report. They do not independently verify that the gear was used on the original recording.';
+ note.textContent='These cards display the gear described in the report. They do not independently verify that the gear was used on the original recording.';
+ visual.append(note);
+ return visual;
+}
+
+/* NEW: separate recommended plugin and gear cards */
+function renderRecommendedGear(report){
+ const sections=splitSections(report);
+ const gearSection=sections.find(s=>
+  /amp sim|nam match|neural dsp|plugin|recommended gear|product/i.test(s.title)
+ );
+
+ const visual=document.createElement('section');
+ visual.className='panel';
+
+ const h=document.createElement('h2');
+ h.textContent='🛒 Recommended Gear & Plugins';
+ const p=document.createElement('p');
+ p.className='small';
+ p.textContent='Suggested software, amp models and gear mentioned in the research.';
+ visual.append(h,p);
+
+ let items=[];
+
+ if(gearSection){
+  items=gearSection.body.split('\n').filter(line=>
+   /^\s*(?:\d+[.)]|[-*])\s+/.test(line.trim())
+  );
+ }
+
+ if(!items.length){
+  const signal=sections.find(s=>/signal chain/i.test(s.title));
+  if(signal){
+   let modern=false;
+   signal.body.split('\n').forEach(line=>{
+    const clean=cleanText(line).toLowerCase();
+    if(/modern recreation/.test(clean)){modern=true;return}
+    if(/historical chain/.test(clean)){modern=false;return}
+    if(modern&&/neural dsp|nam|plugin|amp sim|ir loader|cabinet|fortin|nolly|randall|mesa|marshall/.test(clean)){
+     if(/^\s*(?:\d+[.)]|[-*])\s+/.test(line.trim()))items.push(line);
+    }
+   });
+  }
+ }
+
+ if(items.length){
+  const chain=document.createElement('div');
+  chain.className='chain';
+  items.forEach(item=>chain.append(makeGearCard(item)));
+  visual.append(chain);
+ }else{
+  const empty=document.createElement('div');
+  empty.className='no-chain';
+  empty.textContent='No specific recommended products or plugins were returned in this report.';
+  visual.append(empty);
+ }
+
+ const note=document.createElement('div');
+ note.className='chain-note';
+ note.textContent='Recommendations are suggestions, not proof of the equipment used on the original recording.';
  visual.append(note);
  return visual;
 }
@@ -369,6 +450,7 @@ form.addEventListener('submit',async e=>{
   const report=data.analysis||'No AI analysis was returned.';
 
   reportPanel.append(renderVisualChain(report));
+  reportPanel.append(renderRecommendedGear(report));
 
   const reportHeading=document.createElement('h2');
   reportHeading.textContent='📚 Detailed Research';
