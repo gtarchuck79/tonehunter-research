@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -504,7 +505,6 @@ button:disabled {opacity:.5;cursor:wait}
     <button class="tab" data-tab="historical">Historical Gear</button>
     <button class="tab" data-tab="chain">Signal Chain</button>
     <button class="tab" data-tab="neural">Neural DSP / NAM</button>
-    <button class="tab" data-tab="reaper">Reaper Setup</button>
     <button class="tab" data-tab="sources">Sources</button>
   </nav>
 
@@ -559,13 +559,6 @@ button:disabled {opacity:.5;cursor:wait}
     </div>
   </section>
 
-  <section class="tab-content" id="tab-reaper">
-    <div class="section-card">
-      <h2>Reaper Setup</h2>
-      <div class="report-text" id="reaperText"></div>
-    </div>
-  </section>
-
   <section class="tab-content" id="tab-sources">
     <div class="section-card">
       <h2>Research Sources</h2>
@@ -578,14 +571,6 @@ button:disabled {opacity:.5;cursor:wait}
 
 <script>
 const API = "https://tonehunter-research.onrender.com";
-
-/*
-  Local fallback catalog.
-
-  The Nolly X entry is included even if the backend's
-  Neural DSP catalog scraper cannot read its JavaScript page.
-  No unverified image URL is supplied for Nolly X.
-*/
 
 const PLUGIN_CATALOG = [
   {
@@ -752,11 +737,6 @@ function collectCatalogProducts(data) {
     }
   });
 
-  /*
-    Some backend versions may wrap the catalog
-    in a nested object. Check common wrapper names.
-  */
-
   const wrappers = [
     data.catalog,
     data.bundle,
@@ -811,11 +791,6 @@ function mergePluginCatalog(products) {
     }
   });
 
-  /*
-    Always preserve the canonical Nolly X entry.
-    This protects against an incomplete backend response.
-  */
-
   const nollyExists = PLUGIN_CATALOG.some(plugin =>
     normalizePluginName(plugin.name) === "archetype nolly x"
   );
@@ -866,11 +841,6 @@ async function loadPluginCatalog() {
   } catch (error) {
     catalogLoadError = error.message;
     catalogLoaded = false;
-
-    /*
-      The local catalog still works if the backend
-      catalog endpoint is temporarily unavailable.
-    */
 
     return {
       ok:false,
@@ -1089,8 +1059,6 @@ function renderHistoricalGear(chain) {
 
   items.forEach(item => grid.appendChild(makeGearCard(item)));
 }
-
-/* Plugin matching and verification */
 
 function findPlugin(name) {
   const normalized = normalizePluginName(name);
@@ -1511,9 +1479,6 @@ function renderResearch(data) {
   $("overviewText").textContent =
     sections[1] || "The report did not include a numbered tone overview section.";
 
-  $("reaperText").textContent =
-    sections[7] || "The report did not include a numbered Reaper setup section.";
-
   renderHistoricalGear(data.signal_chain);
   renderSignalChain(data.signal_chain);
   renderNeural(data.neural_dsp);
@@ -1571,11 +1536,6 @@ $("researchForm").addEventListener("submit",async event => {
   showStatus("Loading product catalog and researching guitar tone...","");
 
   try {
-    /*
-      Ensure the catalog request has completed before
-      processing the research response.
-    */
-
     await loadPluginCatalog();
 
     showStatus("Searching sources and building your guitar-tone report...","");
@@ -1620,11 +1580,6 @@ function showStatus(message,type) {
   area.className = "status "+(type || "");
   area.textContent = message;
 }
-
-/*
-  Load the catalog when the page opens.
-  Research will retry if the initial request fails.
-*/
 
 loadPluginCatalog();
 
