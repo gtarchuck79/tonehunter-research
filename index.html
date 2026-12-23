@@ -1,731 +1,977 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10131b">
 <title>ToneHunter AI</title>
 
 <style>
-:root{
- color-scheme:dark;
- --bg:#0c1018;--panel:#151c28;--panel2:#101722;
- --line:#293548;--muted:#aab6c8;--accent:#8bb8ff;
- --green:#91d7b0;--amber:#f2ca7d;--red:#f19b9b;
- --text:#f2f5fa;
+:root {
+  color-scheme: dark;
+  --bg:#0c1018;
+  --panel:#151c28;
+  --panel2:#101722;
+  --line:#293548;
+  --text:#edf2fa;
+  --muted:#9aa9bd;
+  --accent:#55b8ff;
+  --green:#42cf91;
+  --yellow:#f4c66a;
+  --red:#ff7777;
 }
-*{box-sizing:border-box}
-body{
- margin:0;
- background:radial-gradient(ellipse at top,#172235 0,#0c1018 55%);
- color:var(--text);
- font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif
+
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,Helvetica,sans-serif;
+  line-height:1.55;
 }
-main{max-width:1400px;margin:auto;padding:24px 18px 60px}
-h1{font-size:2rem;letter-spacing:-.03em;margin:0}
-h2{font-size:1.2rem;margin:0 0 8px}
-h3{font-size:1rem;margin:18px 0 8px;color:#dce8fa}
-.sub{color:var(--muted);margin:4px 0 20px}
-.panel{
- background:rgba(21,28,40,.96);
- border:1px solid var(--line);
- border-radius:18px;
- padding:20px;
- margin:16px 0;
- box-shadow:0 12px 34px #0003
+
+header {
+  padding:24px 18px 18px;
+  border-bottom:1px solid var(--line);
+  background:#111824;
 }
-label{display:block;font-weight:650;margin:12px 0 5px}
-input{
- width:100%;padding:13px;border-radius:11px;
- border:1px solid var(--line);background:#0d1420;
- color:var(--text);font:inherit
+
+.header-inner {
+  max-width:1200px;
+  margin:auto;
 }
-button{cursor:pointer}
-#go{
- width:100%;margin-top:18px;padding:14px;border:0;
- border-radius:11px;background:var(--accent);
- color:#101827;font-weight:800;font-size:1rem
+
+.logo {
+  font-size:27px;
+  font-weight:800;
+  letter-spacing:.5px;
 }
-button:disabled{opacity:.6}
-#status{white-space:pre-wrap;color:var(--muted);margin-top:12px}
-.hidden{display:none!important}
-.tabbar{
- display:flex;gap:7px;overflow-x:auto;
- padding:5px 1px 13px;margin:4px 0 8px
+
+.logo span { color:var(--accent); }
+
+.tagline {
+  color:var(--muted);
+  font-size:13px;
+  margin-top:3px;
 }
-.tab{
- flex:0 0 auto;padding:9px 13px;
- border:1px solid var(--line);border-radius:10px;
- background:#101722;color:var(--muted);
- font-weight:700;font-size:.88rem
+
+main {
+  max-width:1200px;
+  margin:auto;
+  padding:20px;
 }
-.tab[aria-selected=true]{
- background:var(--accent);border-color:var(--accent);
- color:#101827
+
+.panel {
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:13px;
+  padding:18px;
+  margin-bottom:18px;
 }
-.tabcontent{min-height:180px}
-.report-block{
- background:var(--panel2);border:1px solid var(--line);
- border-radius:12px;padding:13px 14px;margin:10px 0
+
+h2 {
+  font-size:19px;
+  margin:0 0 14px;
 }
-.report-block p{margin:5px 0;color:#d6deea}
-.report-block ul,.report-block ol{margin:7px 0 4px;padding-left:22px}
-.report-block li{margin:5px 0;color:#d6deea}
-.report-block strong{color:#fff}
-.report-block a,.result a{color:var(--accent);font-weight:650;overflow-wrap:anywhere}
-.report-block h3{margin:0 0 7px}
-.labeltag{
- display:inline-block;font-size:.72rem;font-weight:800;
- letter-spacing:.04em;padding:3px 8px;border-radius:99px;
- background:#263448;color:#c9dcfa;margin:3px 5px 3px 0
+
+h3 {
+  font-size:16px;
+  margin:0 0 9px;
 }
-.labeltag.verified{background:#18392f;color:var(--green)}
-.labeltag.reported{background:#3b321f;color:var(--amber)}
-.labeltag.inferred,.labeltag.unknown{background:#38252b;color:var(--red)}
-.small{font-size:.88rem;color:var(--muted)}
-.result{border-top:1px solid var(--line);padding:13px 0}
-.result p{margin:5px 0 0;color:var(--muted)}
-.visual-heading{margin-bottom:16px}
-.visual-heading p{margin:3px 0;color:var(--muted)}
-.chain-group{margin:20px 0 28px}
-.chain-title{font-size:1rem;font-weight:800;margin-bottom:12px;color:#dce8fa}
-.chain{
- display:grid;
- grid-template-columns:repeat(5,minmax(0,1fr));
- gap:12px;align-items:stretch
+
+.muted { color:var(--muted); }
+
+.form-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;
 }
-.gear-card{
- min-width:0;background:linear-gradient(145deg,#1c293b,#101722);
- border:1px solid #34445b;border-radius:14px;
- padding:15px 12px;text-align:center;
- display:flex;flex-direction:column;align-items:center;
- gap:8px;min-height:175px
+
+label {
+  display:block;
+  font-size:12px;
+  color:var(--muted);
+  margin-bottom:5px;
 }
-.gear-icon{
- width:66px;height:66px;border-radius:15px;
- background:#25354c;border:1px solid #40536e;
- display:flex;align-items:center;justify-content:center;
- font-size:2rem
+
+input {
+  width:100%;
+  padding:12px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--panel2);
+  color:var(--text);
+  font-size:15px;
 }
-.gear-type{
- color:var(--accent);font-size:.72rem;
- text-transform:uppercase;letter-spacing:.08em;font-weight:800
+
+button {
+  cursor:pointer;
+  border:0;
+  border-radius:8px;
+  padding:12px 17px;
+  font-weight:700;
+  color:#07111b;
+  background:var(--accent);
+  font-size:14px;
 }
-.gear-name{font-weight:800;font-size:.94rem;overflow-wrap:anywhere}
-.gear-detail{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
-.chain-note{
- background:#101722;border:1px solid var(--line);
- border-radius:10px;padding:12px;color:var(--muted);
- font-size:.86rem;margin-top:12px
+
+button:disabled {
+  opacity:.5;
+  cursor:wait;
 }
-.no-chain{
- border:1px dashed #40536e;border-radius:12px;
- padding:20px;color:var(--muted);text-align:center
+
+.search-button {
+  margin-top:14px;
+  width:100%;
 }
-@media(max-width:850px){
- .chain{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+.status {
+  display:none;
+  margin-top:14px;
+  padding:12px;
+  border-radius:8px;
+  background:var(--panel2);
+  color:var(--muted);
+  font-size:13px;
 }
-@media(max-width:560px){
- main{padding:16px 11px 40px}
- .panel{padding:15px}
- .chain{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
- .gear-card{min-height:155px;padding:12px 8px}
- .gear-icon{width:55px;height:55px;font-size:1.7rem}
- h1{font-size:1.7rem}
+
+.status.error { color:var(--red); }
+.status.success { color:var(--green); }
+
+.tabs {
+  display:flex;
+  gap:7px;
+  overflow-x:auto;
+  padding:4px 0 12px;
+  margin-bottom:10px;
+  scrollbar-width:thin;
+}
+
+.tab {
+  flex:0 0 auto;
+  background:var(--panel);
+  color:var(--muted);
+  border:1px solid var(--line);
+  padding:10px 14px;
+}
+
+.tab.active {
+  background:#19334b;
+  border-color:var(--accent);
+  color:white;
+}
+
+.tab-content { display:none; }
+.tab-content.active { display:block; }
+
+.section-card {
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:17px;
+  margin-bottom:14px;
+}
+
+.report-text {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  color:#dce5f1;
+  font-size:14px;
+}
+
+.gear-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px;
+}
+
+.gear-card {
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:12px;
+  overflow:hidden;
+  min-width:0;
+}
+
+.gear-visual {
+  min-height:135px;
+  background:linear-gradient(145deg,#202d40,#111925);
+  border-bottom:1px solid var(--line);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:7px;
+}
+
+.gear-icon {
+  font-size:54px;
+  line-height:1.2;
+}
+
+.gear-category {
+  color:var(--muted);
+  font-size:10px;
+  letter-spacing:1.5px;
+  text-transform:uppercase;
+}
+
+.gear-info { padding:14px; }
+
+.gear-brand {
+  color:var(--accent);
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:1px;
+  margin-bottom:5px;
+}
+
+.gear-name {
+  font-weight:800;
+  font-size:16px;
+  margin-bottom:8px;
+  overflow-wrap:anywhere;
+}
+
+.gear-settings {
+  color:#c0ccdc;
+  font-size:12px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+
+.evidence {
+  display:inline-block;
+  padding:4px 8px;
+  border-radius:5px;
+  font-size:10px;
+  font-weight:800;
+  margin-top:10px;
+  background:#303b4b;
+  color:#d9e4f2;
+}
+
+.evidence.reported {
+  background:#493b20;
+  color:var(--yellow);
+}
+
+.evidence.verified {
+  background:#173e32;
+  color:var(--green);
+}
+
+.evidence.unknown {
+  background:#3c3030;
+  color:#ffaaaa;
+}
+
+.evidence.suggested {
+  background:#19364c;
+  color:#8bcfff;
+}
+
+.chain-group {
+  margin-bottom:24px;
+}
+
+.chain-heading {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:13px;
+}
+
+.chain-heading h2 { margin:0; }
+
+.chain-heading small {
+  color:var(--muted);
+  font-size:11px;
+}
+
+.chain-arrow {
+  text-align:center;
+  color:var(--accent);
+  font-size:22px;
+  padding:2px;
+}
+
+.empty {
+  padding:24px;
+  text-align:center;
+  background:var(--panel);
+  border:1px dashed var(--line);
+  border-radius:12px;
+  color:var(--muted);
+  font-size:14px;
+}
+
+.source {
+  padding:13px;
+  border-bottom:1px solid var(--line);
+  overflow-wrap:anywhere;
+}
+
+.source:last-child { border-bottom:0; }
+
+.source a {
+  color:var(--accent);
+  text-decoration:none;
+  font-weight:700;
+}
+
+.source a:hover { text-decoration:underline; }
+
+.source small {
+  display:block;
+  color:var(--muted);
+  margin-top:4px;
+}
+
+.warning {
+  border-left:3px solid var(--yellow);
+  padding:10px 12px;
+  margin:9px 0;
+  background:#252219;
+  color:#e9d8ad;
+  font-size:12px;
+}
+
+.meta {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:12px;
+}
+
+.meta span {
+  background:var(--panel2);
+  border:1px solid var(--line);
+  padding:5px 9px;
+  border-radius:6px;
+  color:var(--muted);
+  font-size:11px;
+}
+
+@media(max-width:760px) {
+  main { padding:13px; }
+  .form-grid { grid-template-columns:1fr; }
+  .gear-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+@media(max-width:440px) {
+  .gear-grid { grid-template-columns:1fr; }
+  .gear-visual { min-height:115px; }
 }
 </style>
 </head>
 
 <body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">TONEHUNTER <span>AI</span></div>
+    <div class="tagline">Guitar tone research, equipment discovery and signal-chain building</div>
+  </div>
+</header>
+
 <main>
 
-<h1>🎸 ToneHunter AI</h1>
-<p class="sub">Research the gear, recording techniques and guitar tones behind your favorite records.</p>
+  <section class="panel">
+    <h2>Research a Guitar Tone</h2>
 
-<section class="panel">
-<h2>Research a tone</h2>
+    <form id="researchForm">
+      <div class="form-grid">
+        <div>
+          <label for="artist">Artist / Band</label>
+          <input id="artist" value="Sevendust" required>
+        </div>
 
-<form id="researchForm">
-<label for="artist">Artist / band</label>
-<input id="artist" required placeholder="e.g. Sevendust">
+        <div>
+          <label for="album">Album</label>
+          <input id="album" placeholder="Album name">
+        </div>
 
-<label for="album">Album</label>
-<input id="album" placeholder="e.g. Animosity">
+        <div>
+          <label for="song">Song</label>
+          <input id="song" value="Praise">
+        </div>
+      </div>
 
-<label for="song">Song (optional)</label>
-<input id="song" placeholder="e.g. Praise">
+      <button class="search-button" id="searchButton" type="submit">
+        Research Guitar Tone
+      </button>
+    </form>
 
-<button id="go" type="submit">Research guitar tone</button>
-</form>
+    <div class="status" id="status"></div>
 
-<div id="status" role="status" aria-live="polite"></div>
-</section>
+    <div class="meta" id="researchMeta" style="display:none"></div>
+  </section>
 
-<section id="reportPanel" class="panel hidden"></section>
+  <div id="resultsArea" style="display:none">
 
-<section id="sourcesPanel" class="panel hidden">
-<h2>Research sources</h2>
-<p class="small">Research leads. Open sources to verify historical gear claims.</p>
-<div id="sources"></div>
-</section>
+    <nav class="tabs">
+      <button class="tab active" data-tab="overview">Overview</button>
+      <button class="tab" data-tab="historical">Historical Gear</button>
+      <button class="tab" data-tab="chain">Signal Chain</button>
+      <button class="tab" data-tab="neural">Neural DSP / NAM</button>
+      <button class="tab" data-tab="reaper">Reaper Setup</button>
+      <button class="tab" data-tab="sources">Sources</button>
+    </nav>
 
+    <section class="tab-content active" id="tab-overview">
+      <div class="section-card">
+        <h2>Tone Overview</h2>
+        <div class="report-text" id="overviewText"></div>
+      </div>
+      <div class="section-card">
+        <h2>Research Warnings</h2>
+        <div id="warnings"></div>
+      </div>
+    </section>
+
+    <section class="tab-content" id="tab-historical">
+      <div class="section-card">
+        <h2>Historical Equipment</h2>
+        <p class="muted">Equipment reported for the original recording. Unverified claims remain labeled accordingly.</p>
+        <div class="gear-grid" id="historicalGrid"></div>
+      </div>
+    </section>
+
+    <section class="tab-content" id="tab-chain">
+      <div class="section-card">
+        <h2>Visual Guitar Signal Chain</h2>
+        <p class="muted">Each card is built directly from the backend signal_chain data.</p>
+        <div id="historicalChain" class="chain-group"></div>
+        <div id="modernChain" class="chain-group"></div>
+      </div>
+    </section>
+
+    <section class="tab-content" id="tab-neural">
+      <div class="section-card">
+        <h2>Neural DSP / NAM Matches</h2>
+        <div id="neuralContent"></div>
+      </div>
+    </section>
+
+    <section class="tab-content" id="tab-reaper">
+      <div class="section-card">
+        <h2>Reaper Setup</h2>
+        <div class="report-text" id="reaperText"></div>
+      </div>
+    </section>
+
+    <section class="tab-content" id="tab-sources">
+      <div class="section-card">
+        <h2>Research Sources</h2>
+        <div id="sourcesList"></div>
+      </div>
+    </section>
+
+  </div>
 </main>
 
 <script>
-const API='https://tonehunter-research.onrender.com';
-const form=document.getElementById('researchForm');
-const button=document.getElementById('go');
-const statusBox=document.getElementById('status');
+const API = "https://tonehunter-research.onrender.com";
 
-function asText(value){
- if(value===null||value===undefined)return '';
- if(typeof value==='string')return value;
- if(Array.isArray(value))return value.map(asText).join('\n');
- if(typeof value==='object')return Object.entries(value)
-  .map(([key,val])=>key.replace(/_/g,' ')+': '+asText(val))
-  .join('\n');
- return String(value);
-}
+const $ = id => document.getElementById(id);
 
-function cleanText(text){
- return String(text||'')
-  .replace(/&amp;/g,'&')
-  .replace(/&lt;/g,'<')
-  .replace(/&gt;/g,'>')
-  .replace(/&#91;/g,'[')
-  .replace(/&#93;/g,']')
-  .replace(/\*\*/g,'')
-  .replace(/`/g,'')
-  .trim();
-}
+function text(value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
 
-function safeLink(parent,text){
- const re=/(https?:\/\/[^\s<>"']+)/gi;
- let last=0,m;
-
- while((m=re.exec(text))!==null){
-  parent.append(document.createTextNode(text.slice(last,m.index)));
-  let url=m[0],tail='';
-
-  while(/[),.;!?\]]$/.test(url)){
-   tail=url.slice(-1)+tail;
-   url=url.slice(0,-1);
+  if (Array.isArray(value)) {
+    return value.map(text).filter(Boolean).join("\n");
   }
 
-  try{
-   const u=new URL(url);
-   if(!['http:','https:'].includes(u.protocol))throw 0;
-
-   const a=document.createElement('a');
-   a.href=u.href;
-   a.target='_blank';
-   a.rel='noopener noreferrer';
-   a.textContent=url;
-   parent.append(a);
-  }catch{
-   parent.append(document.createTextNode(url));
+  if (typeof value === "object") {
+    return Object.entries(value)
+      .map(([key, val]) => key + ": " + text(val))
+      .join("\n");
   }
 
-  if(tail)parent.append(document.createTextNode(tail));
-  last=re.lastIndex;
- }
-
- parent.append(document.createTextNode(text.slice(last)));
+  return "";
 }
 
-function inline(parent,text){
- const parts=String(text).split(/(\*\*[^*]+\*\*)/g);
-
- for(const part of parts){
-  if(part.startsWith('**')&&part.endsWith('**')){
-   const b=document.createElement('strong');
-   safeLink(b,part.slice(2,-2));
-   parent.append(b);
-  }else{
-   safeLink(parent,part);
-  }
- }
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
 }
 
-function makeBlock(lines){
- const block=document.createElement('div');
- block.className='report-block';
- let list=null;
-
- for(const raw of lines){
-  const line=raw.trim();
-  if(!line)continue;
-
-  const bullet=/^[-*•]\s+(.+)$/.exec(line);
-  const number=/^\d+[.)]\s+(.+)$/.exec(line);
-
-  if(bullet||number){
-   const tag=number?'ol':'ul';
-
-   if(!list||list.tagName.toLowerCase()!==tag){
-    list=document.createElement(tag);
-    block.append(list);
-   }
-
-   const li=document.createElement('li');
-   inline(li,(bullet||number)[1]);
-   list.append(li);
-   continue;
-  }
-
-  list=null;
-  const p=document.createElement('p');
-  inline(p,line);
-  block.append(p);
- }
-
- return block;
+function safeURL(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "http:" || url.protocol === "https:") {
+      return url.href;
+    }
+  } catch {}
+  return "";
 }
 
-/* Recognize numbered Markdown report headings */
-function splitSections(report){
- const text=String(report||'').replace(/\r/g,'').trim();
+function getReportSections(report) {
+  const sections = {};
+  const regex = /^\s*(?:#{1,6}\s*)?(\d{1,2})[.)]\s+([^\n]+)$/gm;
+  const matches = [];
+  let match;
 
- const re=/^\s*#{0,6}\s*(?:\*\*)?(\d{1,2})[.)]\s+(.+?)(?:\*\*)?\s*$/gm;
- const hits=[...text.matchAll(re)];
-
- if(!hits.length)return[{title:'Full report',body:text}];
-
- const out=[];
-
- for(let i=0;i<hits.length;i++){
-  const start=hits[i].index+hits[i][0].length;
-  const end=i+1<hits.length?hits[i+1].index:text.length;
-
-  out.push({
-   title:cleanText(hits[i][2]),
-   body:text.slice(start,end).trim()
-  });
- }
-
- return out;
-}
-
-function renderBody(root,body){
- root.replaceChildren();
-
- const lines=String(body||'').split('\n');
- let chunk=[];
-
- function flush(){
-  if(chunk.length){
-   root.append(makeBlock(chunk));
-   chunk=[];
-  }
- }
-
- for(const line of lines){
-  if(!line.trim()){
-   flush();
-   continue;
+  while ((match = regex.exec(report)) !== null) {
+    matches.push({
+      number: Number(match[1]),
+      title: match[2].replace(/\*\*/g, "").trim(),
+      start: match.index + match[0].length
+    });
   }
 
-  if(/^#{2,3}\s+/.test(line)){
-   flush();
-   const h=document.createElement('h3');
-   inline(h,line.replace(/^#{2,3}\s+/,'')); 
-   root.append(h);
-  }else{
-   chunk.push(line);
-  }
- }
+  matches.forEach((item, index) => {
+    const end = index + 1 < matches.length
+      ? matches[index + 1].start - matches[index + 1].title.length - 5
+      : report.length;
 
- flush();
-
- if(!root.children.length){
-  const p=document.createElement('p');
-  p.className='small';
-  p.textContent='No details were returned for this section.';
-  root.append(p);
- }
-}
-
-function showSections(report,panel){
- const tabs=document.createElement('div');
- tabs.className='tabbar';
-
- const content=document.createElement('div');
- const sections=splitSections(report);
-
- sections.forEach((section,i)=>{
-  const id='tone-section-'+i;
-
-  const tab=document.createElement('button');
-  tab.type='button';
-  tab.className='tab';
-  tab.setAttribute('aria-selected',i===0?'true':'false');
-  tab.textContent=section.title;
-
-  tab.addEventListener('click',()=>{
-   [...tabs.children].forEach((el,j)=>
-    el.setAttribute('aria-selected',j===i?'true':'false')
-   );
-   [...content.children].forEach((el,j)=>
-    el.classList.toggle('hidden',j!==i)
-   );
+    sections[item.number] = {
+      title:item.title,
+      body:report.slice(item.start, end).trim()
+    };
   });
 
-  tabs.append(tab);
-
-  const sectionPanel=document.createElement('div');
-  sectionPanel.id=id;
-  sectionPanel.className='tabcontent'+(i===0?'':' hidden');
-
-  renderBody(sectionPanel,section.body);
-  content.append(sectionPanel);
- });
-
- panel.append(tabs,content);
+  return sections;
 }
 
-/* GEAR CARD CLASSIFICATION */
+function iconFor(item) {
+  const value = (
+    text(item.name) + " " +
+    text(item.gear) + " " +
+    text(item.model) + " " +
+    text(item.stage)
+  ).toLowerCase();
 
-function getGearType(text){
- const t=text.toLowerCase();
+  if (value.includes("guitar") || value.includes("dean") ||
+      value.includes("prs") || value.includes("fender")) return "🎸";
 
- if(/guitar|prs|dean|fender|gibson|pickup/.test(t))
-  return{type:'Guitar',icon:'🎸'};
+  if (value.includes("amp") || value.includes("randall") ||
+      value.includes("mesa") || value.includes("marshall") ||
+      value.includes("fortin")) return "🔊";
 
- if(/pedal|overdrive|distortion|boost|gate/.test(t))
-  return{type:'Pedal / Effect',icon:'🎛️'};
+  if (value.includes("cab") || value.includes("speaker") ||
+      value.includes("ir")) return "📦";
 
- if(/cabinet|speaker|4×12|4x12|ir loader|impulse response/.test(t))
-  return{type:'Cabinet',icon:'📦'};
+  if (value.includes("pedal") || value.includes("boost") ||
+      value.includes("overdrive")) return "🎛️";
 
- if(/microphone|mic|recording/.test(t))
-  return{type:'Recording',icon:'🎙️'};
+  if (value.includes("microphone") || value.includes("mic")) return "🎙️";
 
- if(/reaper|eq|compressor|master|daw/.test(t))
-  return{type:'Production',icon:'🎚️'};
+  if (value.includes("reverb") || value.includes("delay")) return "✨";
 
- if(/amp|amplifier|head|fortin|randall|mesa|marshall|neural dsp|plugin|nam profile/.test(t))
-  return{type:'Amplifier / Plugin',icon:'🔊'};
+  if (value.includes("plugin") || value.includes("neural") ||
+      value.includes("simulation")) return "💻";
 
- return{type:'Gear / Setup',icon:'⚙️'};
+  return "🎚️";
 }
 
-function makeGearCard(text){
- const cleaned=cleanText(text)
-  .replace(/^\d+[.)]\s*/,'')
-  .replace(/^[-*•]\s*/,'')
-  .trim();
-
- const info=getGearType(cleaned);
-
- const card=document.createElement('div');
- card.className='gear-card';
-
- const icon=document.createElement('div');
- icon.className='gear-icon';
- icon.textContent=info.icon;
-
- const type=document.createElement('div');
- type.className='gear-type';
- type.textContent=info.type;
-
- const name=document.createElement('div');
- name.className='gear-name';
- name.textContent=cleaned;
-
- card.append(icon,type,name);
- return card;
-}
-
-function buildChainGroup(title,items,container){
- const unique=[...new Set(items.map(x=>cleanText(x)).filter(Boolean))];
- if(!unique.length)return;
-
- const group=document.createElement('div');
- group.className='chain-group';
-
- const heading=document.createElement('div');
- heading.className='chain-title';
- heading.textContent=title;
-
- const chain=document.createElement('div');
- chain.className='chain';
-
- unique.forEach(item=>chain.append(makeGearCard(item)));
-
- group.append(heading,chain);
- container.append(group);
-}
-
-/* Extract gear even when the AI writes paragraphs instead of lists */
-function extractGearItems(text){
- const lines=String(text||'').split(/\n+/);
- const items=[];
-
- for(let raw of lines){
-  let line=cleanText(raw)
-   .replace(/^#{1,6}\s*/,'')
-   .trim();
-
-  if(!line)continue;
-
-  if(/^(historical chain|modern recreation|signal chain|recommended gear)/i.test(line)){
-   continue;
-  }
-
-  line=line.replace(/^\d+[.)]\s*/,'').replace(/^[-*•]\s*/,'');
-
-  const pieces=line.split(/;\s+|(?<=\.)\s+(?=[A-Z])/);
-
-  for(const piece of pieces){
-   const item=piece.trim();
-
-   if(item.length<8)continue;
-
-   if(/^(verified|reported|inferred|unknown|evidence|source notes)/i.test(item)){
-    continue;
-   }
-
-   if(/guitar|pickup|amp|amplifier|cabinet|speaker|microphone|mic|pedal|plugin|neural dsp|fortin|randall|mesa|marshall|prs|dean|fender|gibson|nam profile|impulse response|reaper|overdrive|distortion|noise gate|equalizer|compressor/i.test(item)){
-    items.push(item);
-   }
-  }
- }
-
- return [...new Set(items)];
-}
-
-/* Read the signal-chain section and separate historical from modern */
-function renderVisualChain(report,structuredChain){
- const sections=splitSections(report);
- const signal=sections.find(s=>/signal chain/i.test(s.title));
-
- const sourceText=[
-  signal?signal.body:'',
-  asText(structuredChain)
- ].filter(Boolean).join('\n');
-
- const visual=document.createElement('section');
- visual.className='panel';
-
- const heading=document.createElement('div');
- heading.className='visual-heading';
-
- const h=document.createElement('h2');
- h.textContent='🎛️ Visual Guitar Signal Chain';
-
- const p=document.createElement('p');
- p.className='small';
- p.textContent='Gear stages extracted from the research report and signal-chain data.';
-
- heading.append(h,p);
- visual.append(heading);
-
- let historical=[];
- let modern=[];
- let current='';
-
- for(const raw of sourceText.split('\n')){
-  const line=cleanText(raw).trim();
-  if(!line)continue;
-
-  if(/historical chain|original recording|documented chain/i.test(line)){
-   current='historical';
-   continue;
-  }
-
-  if(/modern recreation|practical recreation|recommended recreation/i.test(line)){
-   current='modern';
-   continue;
-  }
-
-  if(/^(?:modern|historical)\s*:/i.test(line)){
-   current=/^modern/i.test(line)?'modern':'historical';
-  }
-
-  if(current==='historical'){
-   historical.push(...extractGearItems(line));
-  }else if(current==='modern'){
-   modern.push(...extractGearItems(line));
-  }
- }
-
- /* If the headings are absent, use the signal-chain section as a fallback */
- if(!historical.length&&!modern.length&&signal){
-  const fallback=extractGearItems(signal.body);
-  if(fallback.length){
-   buildChainGroup('GEAR MENTIONED IN SIGNAL CHAIN',fallback,visual);
-  }
- }else{
-  buildChainGroup('HISTORICAL GEAR CHAIN',historical,visual);
-  buildChainGroup('MODERN RECREATION CHAIN',modern,visual);
- }
-
- if(!historical.length&&!modern.length&&(!signal||!sourceText)){
-  const empty=document.createElement('div');
-  empty.className='no-chain';
-  empty.textContent='No signal-chain gear details were returned by the report.';
-  visual.append(empty);
- }else if(!historical.length&&!modern.length){
-  const empty=document.createElement('div');
-  empty.className='no-chain';
-  empty.textContent='No recognizable gear details were found. Check the Detailed Research tab for the original text.';
-  visual.append(empty);
- }
-
- const note=document.createElement('div');
- note.className='chain-note';
- note.textContent='These cards display equipment mentioned in the research. They do not independently prove that the equipment was used on the original recording.';
- visual.append(note);
-
- return visual;
-}
-
-/* Dedicated Neural DSP and product recommendations */
-function renderRecommendedGear(report,neuralData,chainData){
- const sections=splitSections(report);
-
- const matching=sections.filter(s=>
-  /neural dsp|amp sim|nam match|plugin|recommended gear|product|modern recreation/i.test(s.title)
- );
-
- const text=[
-  ...matching.map(s=>s.body),
-  asText(neuralData),
-  asText(chainData)
- ].filter(Boolean).join('\n');
-
- const items=extractGearItems(text);
-
- const visual=document.createElement('section');
- visual.className='panel';
-
- const h=document.createElement('h2');
- h.textContent='🛒 Recommended Gear & Plugins';
-
- const p=document.createElement('p');
- p.className='small';
- p.textContent='Software, amp simulators, NAM profiles, cabinets and gear recommendations found in the report.';
-
- visual.append(h,p);
-
- if(items.length){
-  const chain=document.createElement('div');
-  chain.className='chain';
-  items.forEach(item=>chain.append(makeGearCard(item)));
-  visual.append(chain);
- }else{
-  const empty=document.createElement('div');
-  empty.className='no-chain';
-  empty.textContent='No specific gear or plugin recommendations were returned. Check the Neural DSP section of the report.';
-  visual.append(empty);
- }
-
- const note=document.createElement('div');
- note.className='chain-note';
- note.textContent='Recommendations are suggestions. They are not proof of equipment used on the original recording.';
- visual.append(note);
-
- return visual;
-}
-
-/* FORM SUBMISSION */
-
-form.addEventListener('submit',async e=>{
- e.preventDefault();
-
- const artist=document.getElementById('artist').value.trim();
- const album=document.getElementById('album').value.trim();
- const song=document.getElementById('song').value.trim();
-
- if(!artist)return;
-
- button.disabled=true;
- button.textContent='Researching…';
-
- statusBox.textContent='Gathering sources and building your report. This can take a little while.';
-
- const reportPanel=document.getElementById('reportPanel');
- reportPanel.classList.add('hidden');
- reportPanel.replaceChildren();
-
- document.getElementById('sourcesPanel').classList.add('hidden');
-
- try{
-  const params=new URLSearchParams({artist,album,song});
-  const response=await fetch(`${API}/api/research?${params}`);
-
-  if(!response.ok){
-   throw new Error(`Server returned ${response.status}`);
-  }
-
-  const data=await response.json();
-
-  const report=asText(data.analysis)||'No AI analysis was returned.';
-  const chainData=data.signal_chain;
-  const neuralData=data.neural_dsp;
-
-  reportPanel.append(
-   renderVisualChain(report,chainData)
+function brandFor(item) {
+  const value = (
+    text(item.gear) + " " +
+    text(item.model) + " " +
+    text(item.name)
   );
 
-  reportPanel.append(
-   renderRecommendedGear(report,neuralData,chainData)
-  );
+  const brands = [
+    "Neural DSP","Randall","Dean","PRS","Mesa Boogie",
+    "Mesa","Marshall","Fender","Gibson","Positive Grid",
+    "Tone3000","Reaper"
+  ];
 
-  const reportHeading=document.createElement('h2');
-  reportHeading.textContent='📚 Detailed Research';
-  reportPanel.append(reportHeading);
+  for (const brand of brands) {
+    if (value.toLowerCase().includes(brand.toLowerCase())) {
+      return brand;
+    }
+  }
 
-  const intro=document.createElement('p');
-  intro.className='small';
-  intro.textContent='Each section is organized into readable items. Evidence labels distinguish documented claims from estimates.';
-  reportPanel.append(intro);
+  return "Equipment";
+}
 
-  showSections(report,reportPanel);
+function evidenceClass(value) {
+  const v = text(value).toLowerCase();
 
-  reportPanel.classList.remove('hidden');
+  if (v.includes("verified")) return "verified";
+  if (v.includes("reported")) return "reported";
+  if (v.includes("suggested") || v.includes("inferred")) return "suggested";
 
-  const sourceRoot=document.getElementById('sources');
-  sourceRoot.replaceChildren();
+  return "unknown";
+}
 
-  (data.results||[]).forEach(item=>{
-   const div=document.createElement('div');
-   div.className='result';
+function makeGearCard(item, index) {
+  const name = text(item.gear || item.model || item.name || "Equipment");
+  const settings = text(item.settings || item.description || "No settings supplied.");
+  const status = text(item.evidence || item.status || "UNKNOWN");
+  const category = text(item.name || "Signal-chain stage");
 
-   const a=document.createElement('a');
-   a.href=item.url;
-   a.target='_blank';
-   a.rel='noopener noreferrer';
-   a.textContent=item.title||item.url;
+  const card = document.createElement("article");
+  card.className = "gear-card";
 
-   const p=document.createElement('p');
-   p.textContent=item.snippet||'';
+  card.innerHTML = `
+    <div class="gear-visual">
+      <div class="gear-icon">${iconFor(item)}</div>
+      <div class="gear-category">${escapeHTML(category)}</div>
+    </div>
+    <div class="gear-info">
+      <div class="gear-brand">${escapeHTML(brandFor(item))}</div>
+      <div class="gear-name">${escapeHTML(name)}</div>
+      <div class="gear-settings">${escapeHTML(settings)}</div>
+      <span class="evidence ${evidenceClass(status)}">${escapeHTML(status)}</span>
+    </div>
+  `;
 
-   const status=document.createElement('p');
-   status.className='small';
-   status.textContent=item.page_status||'Search result';
+  return card;
+}
 
-   div.append(a,p,status);
-   sourceRoot.append(div);
+function makeChainCards(items, target) {
+  target.innerHTML = "";
+
+  if (!Array.isArray(items) || !items.length) {
+    target.innerHTML = '<div class="empty">No equipment stages were returned for this chain.</div>';
+    return;
+  }
+
+  items.forEach((item, index) => {
+    if (index > 0) {
+      const arrow = document.createElement("div");
+      arrow.className = "chain-arrow";
+      arrow.textContent = "↓";
+      target.appendChild(arrow);
+    }
+
+    const card = makeGearCard(item, index);
+    target.appendChild(card);
+  });
+}
+
+function renderSignalChain(chain) {
+  const historical = [];
+  const modern = [];
+
+  if (Array.isArray(chain)) {
+    chain.forEach(item => {
+      const status = (
+        text(item.status) + " " +
+        text(item.evidence)
+      ).toLowerCase();
+
+      if (
+        status.includes("historical") ||
+        status.includes("reported") ||
+        status.includes("verified")
+      ) {
+        historical.push(item);
+      } else {
+        modern.push(item);
+      }
+    });
+  }
+
+  $("historicalChain").innerHTML = `
+    <div class="chain-heading">
+      <h2>Historical Recording Chain</h2>
+      <small>Original equipment claims</small>
+    </div>
+  `;
+
+  $("modernChain").innerHTML = `
+    <div class="chain-heading">
+      <h2>Modern Recreation Chain</h2>
+      <small>Suggested equipment and alternatives</small>
+    </div>
+  `;
+
+  makeChainCards(historical, $("historicalChain"));
+  makeChainCards(modern, $("modernChain"));
+}
+
+function renderHistoricalGear(chain) {
+  const grid = $("historicalGrid");
+  grid.innerHTML = "";
+
+  const items = Array.isArray(chain)
+    ? chain.filter(item => {
+        const status = (
+          text(item.status) + " " +
+          text(item.evidence)
+        ).toLowerCase();
+
+        return status.includes("historical") ||
+               status.includes("reported") ||
+               status.includes("verified");
+      })
+    : [];
+
+  if (!items.length) {
+    grid.innerHTML = '<div class="empty">No historical gear stages were returned.</div>';
+    return;
+  }
+
+  items.forEach((item, index) => {
+    grid.appendChild(makeGearCard(item, index));
+  });
+}
+
+function renderNeural(data) {
+  const area = $("neuralContent");
+  area.innerHTML = "";
+
+  if (!data || typeof data !== "object") {
+    area.innerHTML = '<div class="empty">No Neural DSP or NAM data was returned.</div>';
+    return;
+  }
+
+  const plugin = text(data.recommended_plugin || "Not specified");
+  const amp = text(data.amp_model || "Not specified");
+  const channel = text(data.channel || "Not specified");
+  const confidence = text(data.confidence || "UNKNOWN");
+
+  const summary = document.createElement("div");
+  summary.className = "section-card";
+
+  summary.innerHTML = `
+    <div class="gear-brand">Recommended Plugin</div>
+    <h2>${escapeHTML(plugin)}</h2>
+    <p><strong>Target amp:</strong> ${escapeHTML(amp)}</p>
+    <p><strong>Channel:</strong> ${escapeHTML(channel)}</p>
+    <span class="evidence ${evidenceClass(confidence)}">${escapeHTML(confidence)}</span>
+  `;
+
+  area.appendChild(summary);
+
+  const stages = Array.isArray(data.internal_chain)
+    ? data.internal_chain
+    : [];
+
+  if (stages.length) {
+    const heading = document.createElement("h3");
+    heading.textContent = "Plugin Internal Chain";
+    area.appendChild(heading);
+
+    const grid = document.createElement("div");
+    grid.className = "gear-grid";
+
+    stages.forEach((stage, index) => {
+      grid.appendChild(makeGearCard({
+        name:stage.name || "Plugin Stage",
+        gear:stage.model || "Not specified",
+        settings:stage.settings || "No settings supplied.",
+        evidence:stage.evidence || "UNKNOWN"
+      }, index));
+    });
+
+    area.appendChild(grid);
+  }
+
+  const alternatives = Array.isArray(data.alternatives)
+    ? data.alternatives
+    : [];
+
+  if (alternatives.length) {
+    const box = document.createElement("div");
+    box.className = "section-card";
+    box.innerHTML = "<h3>Alternative Plugins</h3>";
+
+    alternatives.forEach(item => {
+      const p = document.createElement("p");
+      p.textContent = "• " + text(item);
+      box.appendChild(p);
+    });
+
+    area.appendChild(box);
+  }
+
+  const limitations = Array.isArray(data.limitations)
+    ? data.limitations
+    : [];
+
+  if (limitations.length) {
+    const box = document.createElement("div");
+    box.className = "section-card";
+    box.innerHTML = "<h3>Limitations</h3>";
+
+    limitations.forEach(item => {
+      const p = document.createElement("div");
+      p.className = "warning";
+      p.textContent = text(item);
+      box.appendChild(p);
+    });
+
+    area.appendChild(box);
+  }
+}
+
+function renderSources(results) {
+  const area = $("sourcesList");
+  area.innerHTML = "";
+
+  if (!Array.isArray(results) || !results.length) {
+    area.innerHTML = '<div class="empty">No research sources were returned.</div>';
+    return;
+  }
+
+  results.forEach(source => {
+    const item = document.createElement("div");
+    item.className = "source";
+
+    const url = safeURL(source.url);
+    const title = text(source.title || source.source_id || "Research source");
+
+    item.innerHTML = `
+      <div><strong>${escapeHTML(source.source_id || "")}</strong>
+      ${url
+        ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(title)}</a>`
+        : escapeHTML(title)}
+      </div>
+      <div class="muted">${escapeHTML(source.snippet || "")}</div>
+      <small>
+        ${escapeHTML(source.domain || "")}
+        ${source.page_status ? " • " + escapeHTML(source.page_status) : ""}
+      </small>
+    `;
+
+    area.appendChild(item);
+  });
+}
+
+function renderWarnings(warnings) {
+  const area = $("warnings");
+  area.innerHTML = "";
+
+  if (!Array.isArray(warnings) || !warnings.length) {
+    area.innerHTML = '<p class="muted">No warnings returned.</p>';
+    return;
+  }
+
+  warnings.forEach(warning => {
+    const box = document.createElement("div");
+    box.className = "warning";
+    box.textContent = text(warning);
+    area.appendChild(box);
+  });
+}
+
+function showReportSection(report, number, target) {
+  const sections = getReportSections(report);
+  const section = sections[number];
+
+  $(target).textContent = section
+    ? section.body
+    : "This section was not included in the returned report.";
+}
+
+function activateTab(name) {
+  document.querySelectorAll(".tab").forEach(button => {
+    button.classList.toggle("active", button.dataset.tab === name);
   });
 
-  document.getElementById('sourcesPanel').classList.toggle(
-   'hidden',!(data.results||[]).length
-  );
+  document.querySelectorAll(".tab-content").forEach(section => {
+    section.classList.toggle("active", section.id === "tab-" + name);
+  });
+}
 
-  statusBox.textContent=
-   `Research complete. ${data.result_count||0} source leads gathered.`;
-
- }catch(err){
-  statusBox.textContent=
-   'Research failed: '+err.message+
-   '\nTry again in a minute. The free server may need time to wake up.';
- }finally{
-  button.disabled=false;
-  button.textContent='Research guitar tone';
- }
+document.querySelectorAll(".tab").forEach(button => {
+  button.addEventListener("click", () => {
+    activateTab(button.dataset.tab);
+  });
 });
+
+function renderResearch(data) {
+  const report = text(data.analysis);
+  const chain = data.signal_chain;
+  const neural = data.neural_dsp;
+
+  $("resultsArea").style.display = "block";
+
+  showReportSection(report, 1, "overviewText");
+  showReportSection(report, 7, "reaperText");
+
+  renderHistoricalGear(chain);
+  renderSignalChain(chain);
+  renderNeural(neural);
+  renderSources(data.results);
+  renderWarnings(data.warnings);
+
+  const meta = $("researchMeta");
+  meta.style.display = "flex";
+  meta.innerHTML = `
+    <span>Version ${escapeHTML(data.version || "Unknown")}</span>
+    <span>${escapeHTML(data.result_count ?? 0)} search results</span>
+    <span>${escapeHTML(data.pages_fetched ?? 0)} pages fetched</span>
+    <span>${escapeHTML(data.model_used || "AI model not specified")}</span>
+  `;
+
+  activateTab("overview");
+}
+
+$("researchForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const artist = $("artist").value.trim();
+  const album = $("album").value.trim();
+  const song = $("song").value.trim();
+
+  if (!artist || !song) {
+    showStatus("Enter an artist and song.", "error");
+    return;
+  }
+
+  const button = $("searchButton");
+  button.disabled = true;
+  button.textContent = "Researching...";
+
+  $("resultsArea").style.display = "none";
+  $("researchMeta").style.display = "none";
+
+  showStatus("Searching sources and building your guitar-tone report...", "");
+
+  const params = new URLSearchParams({
+    artist,
+    song
+  });
+
+  if (album) params.set("album", album);
+
+  try {
+    const response = await fetch(`${API}/api/research?${params.toString()}`);
+
+    const data = await response.json();
+
+    if (!response.ok || data.ok === false) {
+      throw new Error(data.detail || data.error || "Research request failed.");
+    }
+
+    if (!data.analysis) {
+      throw new Error("The backend returned no analysis.");
+    }
+
+    renderResearch(data);
+    showStatus("Research completed. Your report is ready.", "success");
+
+  } catch (error) {
+    showStatus("Research error: " + error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Research Guitar Tone";
+  }
+});
+
+function showStatus(message, type) {
+  const area = $("status");
+  area.style.display = "block";
+  area.className = "status " + (type || "");
+  area.textContent = message;
+}
 </script>
+
 </body>
 </html>
