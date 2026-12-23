@@ -2,6 +2,8 @@
 import os
 import json
 import re
+import urllib.request
+import urllib.error
 
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,7 +12,7 @@ from ddgs import DDGS
 from google import genai
 from google.genai import types
 
-app = FastAPI(title="ToneHunter AI", version="0.5")
+app = FastAPI(title="ToneHunter AI", version="0.6")
 
 app.add_middleware(
     CORSMiddleware,
@@ -20,7 +22,7 @@ app.add_middleware(
 )
 
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
-BACKUP_MODEL = os.getenv("GEMINI_BACKUP_MODEL", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 
 @app.get("/")
@@ -28,7 +30,7 @@ def home():
     return {
         "app": "ToneHunter AI",
         "status": "live",
-        "version": "0.5"
+        "version": "0.6"
     }
 
 
@@ -37,10 +39,11 @@ def health():
     return {
         "ok": True,
         "app": "ToneHunter AI",
-        "version": "0.5",
+        "version": "0.6",
         "gemini_configured": bool(os.getenv("GEMINI_API_KEY")),
+        "groq_configured": bool(os.getenv("GROQ_API_KEY")),
         "primary_model": MODEL,
-        "backup_model_configured": bool(BACKUP_MODEL)
+        "backup_model": GROQ_MODEL
     }
 
 
@@ -88,29 +91,7 @@ def search_web(artist, album, song):
     return results
 
 
-def analyze_with_gemini(artist, album, song, results):
-
-    key = os.getenv("GEMINI_API_KEY")
-
-    if not key:
-        raise ValueError(
-            "Gemini is not configured. Check GEMINI_API_KEY in Render."
-        )
-
-    client = genai.Client(
-        api_key=key,
-        http_options=types.HttpOptions(
-            timeout=120000,
-            retry_options=types.HttpRetryOptions(
-                attempts=4,
-                initial_delay=2.0,
-                max_delay=20.0,
-                exp_base=2.0,
-                jitter=1.0,
-                http_status_codes=[408, 429, 500, 502, 503, 504]
-            )
-        )
-    )
+def build_prompt(artist, album, song, results):
 
     source_text = "\n\n".join(
         f"SOURCE {i+1}\n"
@@ -120,7 +101,7 @@ def analyze_with_gemini(artist, album, song, results):
         for i, r in enumerate(results[:25])
     )
 
-    prompt = f"""
+    return f"""
 You are ToneHunter AI, an expert guitar tone researcher,
 recording engineer and virtual guitar rig designer.
 
@@ -238,66 +219,178 @@ Return valid JSON only, with these keys:
 Return JSON only. No Markdown fences.
 """
 
-    models_to_try = [MODEL]
 
-    if BACKUP_MODEL and BACKUP_MODEL != MODEL:
-        models_to_try.append(BACKUP_MODEL)
+def parse_report(raw, model_name):
+
+    raw = re.sub(
+        r"^```(?:json)?\s*|\s*```$",
+        "",
+        raw.strip()
+    )
+
+    data = json.loads(raw)
+
+    if not isinstance(data, dict):
+        raise ValueError("AI returned an invalid research format.")
+
+    analysis = data.get("analysis", "")
+
+    if not isinstance(analysis, str) or not analysis:
+        raise ValueError("Research report was missing.")
+
+    neural_dsp = data.get("neural_dsp", {})
+    signal_chain = data.get("signal_chain", [])
+
+    if not isinstance(neural_dsp, dict):
+        neural_dsp = {}
+
+    if not isinstance(signal_chain, list):
+        signal_chain = []
+
+    return {
+        "analysis": analysis,
+        "neural_dsp": neural_dsp,
+        "signal_chain": signal_chain,
+        "model_used": model_name
+    }
+
+
+def analyze_with_gemini(prompt):
+
+    key = os.getenv("GEMINI_API_KEY")
+
+    if not key:
+        raise ValueError("Gemini API key is not configured.")
+
+    client = genai.Client(
+        api_key=key,
+        http_options=types.HttpOptions(
+            timeout=120000,
+            retry_options=types.HttpRetryOptions(
+                attempts=3,
+                initial_delay=1.0,
+                max_delay=5.0,
+                exp_base=2.0,
+                jitter=1.0,
+                http_status_codes=[408, 500, 502, 503, 504]
+            )
+        )
+    )
+
+    response = client.models.generate_content(
+        model=MODEL,
+        contents=prompt,
+        config={
+            "response_mime_type": "application/json"
+        }
+    )
+
+    return parse_report(
+        response.text or "",
+        "Gemini: " + MODEL
+    )
+
+
+def analyze_with_groq(prompt):
+
+    key = os.getenv("GROQ_API_KEY")
+
+    if not key:
+        raise ValueError("Groq API key is not configured.")
+
+    payload = {
+        "model": GROQ_MODEL,
+        "messages": [
+            {
+                "role": "user",
+                "content": prompt
+            }
+        ],
+        "response_format": {
+            "type": "json_object"
+        },
+        "max_completion_tokens": 12000
+    }
+
+    body = json.dumps(payload).encode("utf-8")
+
+    request = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=body,
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json"
+        },
+        method="POST"
+    )
+
+    try:
+        with urllib.request.urlopen(
+            request,
+            timeout=120
+        ) as response:
+
+            response_data = json.loads(
+                response.read().decode("utf-8")
+            )
+
+    except urllib.error.HTTPError as error:
+        details = error.read().decode(
+            "utf-8",
+            errors="replace"
+        )
+
+        raise RuntimeError(
+            f"Groq API error {error.code}: {details[:400]}"
+        )
+
+    choices = response_data.get("choices", [])
+
+    if not choices:
+        raise ValueError("Groq returned no response.")
+
+    raw = choices[0].get("message", {}).get("content", "")
+
+    if not raw:
+        raise ValueError("Groq returned an empty response.")
+
+    return parse_report(
+        raw,
+        "Groq: " + GROQ_MODEL
+    )
+
+
+def analyze_with_ai(artist, album, song, results):
+
+    prompt = build_prompt(
+        artist,
+        album,
+        song,
+        results
+    )
 
     errors = []
 
-    for model_name in models_to_try:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config={
-                    "response_mime_type": "application/json"
-                }
-            )
+    # Try Gemini first.
+    try:
+        return analyze_with_gemini(prompt)
 
-            raw = response.text or ""
+    except Exception as error:
+        errors.append(
+            f"Gemini failed: {str(error)[:400]}"
+        )
 
-            raw = re.sub(
-                r"^```(?:json)?\s*|\s*```$",
-                "",
-                raw.strip()
-            )
+    # Automatically switch to Groq.
+    try:
+        return analyze_with_groq(prompt)
 
-            data = json.loads(raw)
-
-            if not isinstance(data, dict):
-                raise ValueError(
-                    "Gemini returned an invalid research format."
-                )
-
-            analysis = data.get("analysis", "")
-
-            if not isinstance(analysis, str) or not analysis:
-                raise ValueError("Research report was missing.")
-
-            neural_dsp = data.get("neural_dsp", {})
-            signal_chain = data.get("signal_chain", [])
-
-            if not isinstance(neural_dsp, dict):
-                neural_dsp = {}
-
-            if not isinstance(signal_chain, list):
-                signal_chain = []
-
-            return {
-                "analysis": analysis,
-                "neural_dsp": neural_dsp,
-                "signal_chain": signal_chain,
-                "model_used": model_name
-            }
-
-        except Exception as error:
-            errors.append(
-                f"{model_name}: {str(error)[:250]}"
-            )
+    except Exception as error:
+        errors.append(
+            f"Groq failed: {str(error)[:400]}"
+        )
 
     raise RuntimeError(
-        "All configured Gemini models failed. "
+        "All AI providers failed. "
         + " | ".join(errors)
     )
 
@@ -316,7 +409,7 @@ def research(
     results = search_web(artist, album, song)
 
     try:
-        report = analyze_with_gemini(
+        report = analyze_with_ai(
             artist,
             album,
             song,
@@ -326,7 +419,7 @@ def research(
         return {
             "ok": True,
             "app": "ToneHunter AI",
-            "version": "0.5",
+            "version": "0.6",
             "subject": f"{artist} {album} {song}".strip(),
             "result_count": len(results),
             "analysis": report["analysis"],
@@ -348,13 +441,12 @@ def research(
             content={
                 "ok": False,
                 "app": "ToneHunter AI",
-                "version": "0.5",
+                "version": "0.6",
                 "subject": f"{artist} {album} {song}".strip(),
                 "result_count": len(results),
                 "analysis": (
-                    "AI research is temporarily unavailable. "
-                    "Please try again shortly. "
-                    f"Details: {str(error)[:500]}"
+                    "Both AI providers failed. "
+                    f"Details: {str(error)[:800]}"
                 ),
                 "neural_dsp": {},
                 "signal_chain": [],
