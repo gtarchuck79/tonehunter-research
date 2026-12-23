@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -212,8 +211,6 @@ button:disabled {opacity:.5;cursor:wait}
 .evidence.unknown {background:#3c3030;color:#ffaaaa}
 .evidence.suggested {background:#19364c;color:#8bcfff}
 
-/* HORIZONTAL SIGNAL CHAIN */
-
 .chain-group {margin-bottom:30px}
 
 .chain-heading {
@@ -285,8 +282,6 @@ button:disabled {opacity:.5;cursor:wait}
   letter-spacing:1px;
 }
 
-/* PLUGIN CARDS */
-
 .plugin-grid {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -332,7 +327,6 @@ button:disabled {opacity:.5;cursor:wait}
 .plugin-image-fallback .big-icon {font-size:42px}
 
 .plugin-info {padding:15px}
-
 .plugin-info h3 {font-size:17px;margin-bottom:6px}
 .plugin-description {font-size:12px;color:var(--muted);margin-bottom:10px}
 
@@ -585,13 +579,12 @@ button:disabled {opacity:.5;cursor:wait}
 <script>
 const API = "https://tonehunter-research.onrender.com";
 
-const $ = id => document.getElementById(id);
-
 /*
-  Official Neural DSP plugin image catalog.
-  Images are only shown when the plugin name matches
-  a known product. Unknown names are never given
-  another plugin's image.
+  Local fallback catalog.
+
+  The Nolly X entry is included even if the backend's
+  Neural DSP catalog scraper cannot read its JavaScript page.
+  No unverified image URL is supplied for Nolly X.
 */
 
 const PLUGIN_CATALOG = [
@@ -605,7 +598,8 @@ const PLUGIN_CATALOG = [
     ],
     image:"https://images.ctfassets.net/8puu65w27ud0/3NGdF2qCD9umcRGKcdkqp4/c22148b887f36b4b2c8c11da4b121caf/nameless-ui-img-blackout.png?w=900",
     url:"https://neuraldsp.com/plugins/fortin-nameless-suite",
-    description:"Official Neural DSP Fortin Nameless Suite X interface."
+    description:"Official Neural DSP Fortin Nameless Suite X interface.",
+    catalog_status:"Official product page"
   },
   {
     name:"Archetype: Gojira X",
@@ -616,9 +610,29 @@ const PLUGIN_CATALOG = [
     ],
     image:"https://images.ctfassets.net/8puu65w27ud0/3GZTR4l2KNtbquiYsztlKW/74b876bbd132c28bd9b3bfb0c7059edf/a-gojira-x-ui.png?w=900",
     url:"https://neuraldsp.com/plugins/archetype-gojira",
-    description:"Official Neural DSP Archetype: Gojira X interface."
+    description:"Official Neural DSP Archetype: Gojira X interface.",
+    catalog_status:"Official product page"
+  },
+  {
+    name:"Archetype: Nolly X",
+    aliases:[
+      "archetype nolly x",
+      "archetype nolly",
+      "nolly x",
+      "nolly",
+      "original nolly"
+    ],
+    image:null,
+    url:"https://neuraldsp.com/plugins/archetype-nolly",
+    description:"Neural DSP Archetype: Nolly X. Legacy Nolly references are normalized to this current product entry.",
+    catalog_status:"Official product page verified"
   }
 ];
+
+let catalogLoaded = false;
+let catalogLoadError = "";
+
+const $ = id => document.getElementById(id);
 
 function text(value) {
   if (value === null || value === undefined) return "";
@@ -661,6 +675,209 @@ function safeURL(value) {
   } catch {}
 
   return "";
+}
+
+function normalizePluginName(value) {
+  return text(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g," ")
+    .trim();
+}
+
+function normalizeCatalogProduct(item) {
+  if (!item || typeof item !== "object") return null;
+
+  const name = text(
+    item.name ||
+    item.title ||
+    item.product_name ||
+    item.plugin_name
+  ).trim();
+
+  if (!name) return null;
+
+  const aliases = Array.isArray(item.aliases)
+    ? item.aliases.map(text).filter(Boolean)
+    : [];
+
+  const image = safeURL(
+    item.image_url ||
+    item.image ||
+    item.imageUrl ||
+    ""
+  );
+
+  const url = safeURL(
+    item.product_url ||
+    item.url ||
+    item.product_page ||
+    ""
+  );
+
+  return {
+    name,
+    aliases:[...new Set([name,...aliases])],
+    image:image || null,
+    url:url || null,
+    description:text(item.description || item.summary || ""),
+    catalog_status:text(
+      item.catalog_status ||
+      item.status ||
+      "Returned by backend catalog"
+    ),
+    slug:text(item.slug || "")
+  };
+}
+
+function collectCatalogProducts(data) {
+  if (!data || typeof data !== "object") return [];
+
+  const possibleArrays = [
+    data.neural_dsp,
+    data.neural_plugins,
+    data.neural_catalog,
+    data.plugins,
+    data.products,
+    data.items
+  ];
+
+  const found = [];
+
+  possibleArrays.forEach(list => {
+    if (Array.isArray(list)) {
+      list.forEach(item => {
+        const normalized = normalizeCatalogProduct(item);
+        if (normalized) found.push(normalized);
+      });
+    }
+  });
+
+  /*
+    Some backend versions may wrap the catalog
+    in a nested object. Check common wrapper names.
+  */
+
+  const wrappers = [
+    data.catalog,
+    data.bundle,
+    data.data
+  ];
+
+  wrappers.forEach(wrapper => {
+    if (wrapper && typeof wrapper === "object") {
+      found.push(...collectCatalogProducts(wrapper));
+    }
+  });
+
+  return found;
+}
+
+function mergePluginCatalog(products) {
+  if (!Array.isArray(products)) return;
+
+  products.forEach(product => {
+    const normalized = normalizeCatalogProduct(product);
+    if (!normalized) return;
+
+    const slug = normalized.slug.toLowerCase();
+    const name = normalizePluginName(normalized.name);
+
+    const existingIndex = PLUGIN_CATALOG.findIndex(existing => {
+      const existingSlug = text(existing.slug).toLowerCase();
+
+      return (
+        (slug && existingSlug && slug === existingSlug) ||
+        normalizePluginName(existing.name) === name
+      );
+    });
+
+    if (existingIndex >= 0) {
+      const existing = PLUGIN_CATALOG[existingIndex];
+
+      PLUGIN_CATALOG[existingIndex] = {
+        ...existing,
+        ...normalized,
+        image:normalized.image || existing.image || null,
+        url:normalized.url || existing.url || null,
+        aliases:[
+          ...new Set([
+            ...(existing.aliases || []),
+            ...(normalized.aliases || [])
+          ])
+        ]
+      };
+    } else {
+      PLUGIN_CATALOG.push(normalized);
+    }
+  });
+
+  /*
+    Always preserve the canonical Nolly X entry.
+    This protects against an incomplete backend response.
+  */
+
+  const nollyExists = PLUGIN_CATALOG.some(plugin =>
+    normalizePluginName(plugin.name) === "archetype nolly x"
+  );
+
+  if (!nollyExists) {
+    PLUGIN_CATALOG.push({
+      name:"Archetype: Nolly X",
+      aliases:[
+        "archetype nolly x",
+        "archetype nolly",
+        "nolly x",
+        "nolly",
+        "original nolly"
+      ],
+      image:null,
+      url:"https://neuraldsp.com/plugins/archetype-nolly",
+      description:"Official Neural DSP Archetype: Nolly X product page.",
+      catalog_status:"Official product page verified"
+    });
+  }
+}
+
+async function loadPluginCatalog() {
+  try {
+    const response = await fetch(`${API}/api/catalog`, {
+      method:"GET",
+      headers:{"Accept":"application/json"}
+    });
+
+    if (!response.ok) {
+      throw new Error("Catalog request returned HTTP "+response.status);
+    }
+
+    const data = await response.json();
+    const products = collectCatalogProducts(data);
+
+    mergePluginCatalog(products);
+
+    catalogLoaded = true;
+    catalogLoadError = "";
+
+    return {
+      ok:true,
+      count:PLUGIN_CATALOG.length,
+      backendCount:products.length
+    };
+
+  } catch (error) {
+    catalogLoadError = error.message;
+    catalogLoaded = false;
+
+    /*
+      The local catalog still works if the backend
+      catalog endpoint is temporarily unavailable.
+    */
+
+    return {
+      ok:false,
+      count:PLUGIN_CATALOG.length,
+      error:error.message
+    };
+  }
 }
 
 function getReportSections(report) {
@@ -772,8 +989,6 @@ function makeGearCard(item) {
   return card;
 }
 
-/* Left-to-right schematic */
-
 function makeChainCards(items,target) {
   target.innerHTML = "";
 
@@ -875,22 +1090,18 @@ function renderHistoricalGear(chain) {
   items.forEach(item => grid.appendChild(makeGearCard(item)));
 }
 
-/* Plugin matching */
-
-function normalizePluginName(value) {
-  return text(value)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g," ")
-    .trim();
-}
+/* Plugin matching and verification */
 
 function findPlugin(name) {
   const normalized = normalizePluginName(name);
 
+  if (!normalized) return null;
+
   return PLUGIN_CATALOG.find(plugin =>
-    plugin.aliases.some(alias =>
+    (plugin.aliases || []).some(alias =>
       normalized === normalizePluginName(alias)
-    )
+    ) ||
+    normalized === normalizePluginName(plugin.name)
   ) || null;
 }
 
@@ -961,7 +1172,7 @@ function makePluginCard(pluginName,settings,confidence,description) {
 
   const match = findPlugin(pluginName);
 
-  if (match) {
+  if (match && match.image) {
     const imageWrap = document.createElement("div");
     imageWrap.className = "plugin-image-wrap";
 
@@ -982,14 +1193,19 @@ function makePluginCard(pluginName,settings,confidence,description) {
 
     imageWrap.appendChild(img);
     card.appendChild(imageWrap);
+
   } else {
     const fallback = document.createElement("div");
     fallback.className = "plugin-image-fallback";
+
     fallback.innerHTML = `
       <div class="big-icon">🎛️</div>
-      <strong>No verified product image</strong>
-      <span>This plugin name did not match the current official image catalog.</span>
+      <strong>${match ? "No verified interface image available" : "Product not verified"}</strong>
+      <span>${match
+        ? "The product is in the catalog, but no verified image is available."
+        : "This name did not match a product in the current catalog."}</span>
     `;
+
     card.appendChild(fallback);
   }
 
@@ -997,7 +1213,10 @@ function makePluginCard(pluginName,settings,confidence,description) {
   info.className = "plugin-info";
 
   const title = document.createElement("h3");
-  title.textContent = text(pluginName || "Plugin not specified");
+  title.textContent = match
+    ? match.name
+    : text(pluginName || "Plugin not specified");
+
   info.appendChild(title);
 
   if (description) {
@@ -1011,21 +1230,26 @@ function makePluginCard(pluginName,settings,confidence,description) {
     const official = document.createElement("div");
     official.className = "muted";
     official.style.fontSize = "11px";
-    official.textContent = "Matched to an official Neural DSP product.";
+    official.textContent = "Matched to the Neural DSP product catalog.";
     info.appendChild(official);
 
-    const link = document.createElement("a");
-    link.className = "plugin-link";
-    link.href = match.url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "View official plugin page";
-    info.appendChild(link);
+    const linkURL = safeURL(match.url);
+
+    if (linkURL) {
+      const link = document.createElement("a");
+      link.className = "plugin-link";
+      link.href = linkURL;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "View official plugin page";
+      info.appendChild(link);
+    }
+
   } else {
     const warning = document.createElement("div");
     warning.className = "plugin-warning";
     warning.textContent =
-      "Product identity could not be verified against the image catalog. No unrelated plugin image has been substituted.";
+      "This product name is not present in the verified catalog. Treat this recommendation as unverified until its official product identity is confirmed.";
     info.appendChild(warning);
   }
 
@@ -1082,11 +1306,20 @@ function renderNeural(data) {
 
   const summary = document.createElement("div");
   summary.className = "section-card";
-  summary.innerHTML = `
-    <p><strong>Target amp:</strong> ${escapeHTML(amp)}</p>
-    <p><strong>Channel:</strong> ${escapeHTML(channel)}</p>
-    <p class="muted">Plugin confidence: ${escapeHTML(confidence)}</p>
-  `;
+
+  const ampLine = document.createElement("p");
+  ampLine.innerHTML = "<strong>Target amp:</strong> "+escapeHTML(amp);
+
+  const channelLine = document.createElement("p");
+  channelLine.innerHTML = "<strong>Channel:</strong> "+escapeHTML(channel);
+
+  const confidenceLine = document.createElement("p");
+  confidenceLine.className = "muted";
+  confidenceLine.textContent = "Plugin confidence: "+confidence;
+
+  summary.appendChild(ampLine);
+  summary.appendChild(channelLine);
+  summary.appendChild(confidenceLine);
 
   recommended.appendChild(summary);
 
@@ -1127,46 +1360,89 @@ function renderNeural(data) {
     ? data.alternatives
     : [];
 
-  if (!alternatives.length) {
+  const verifiedAlternatives = [];
+  const unverifiedAlternatives = [];
+
+  alternatives.forEach(item => {
+    const name = typeof item === "object"
+      ? item.plugin || item.name || item.title
+      : item;
+
+    const match = findPlugin(name);
+
+    if (match) {
+      verifiedAlternatives.push({item,name,match});
+    } else if (name) {
+      unverifiedAlternatives.push(text(name));
+    }
+  });
+
+  if (!verifiedAlternatives.length && !unverifiedAlternatives.length) {
     alternativesArea.innerHTML = '<div class="empty">No alternatives were returned.</div>';
   } else {
-    const grid = document.createElement("div");
-    grid.className = "plugin-grid";
+    if (verifiedAlternatives.length) {
+      const grid = document.createElement("div");
+      grid.className = "plugin-grid";
 
-    alternatives.forEach(item => {
-      const name = typeof item === "object"
-        ? item.plugin || item.name || item.title
-        : item;
+      verifiedAlternatives.forEach(entry => {
+        const item = entry.item;
 
-      const alternativeSettings = typeof item === "object"
-        ? item.settings || item.recommended_settings || null
-        : null;
+        const alternativeSettings = typeof item === "object"
+          ? item.settings || item.recommended_settings || null
+          : null;
 
-      const alternativeConfidence = typeof item === "object"
-        ? item.confidence || item.evidence || "UNKNOWN"
-        : "UNKNOWN";
+        const alternativeConfidence = typeof item === "object"
+          ? item.confidence || item.evidence || "UNKNOWN"
+          : "UNKNOWN";
 
-      grid.appendChild(
-        makePluginCard(
-          name,
-          alternativeSettings,
-          alternativeConfidence,
-          "Alternative plugin"
-        )
-      );
-    });
+        grid.appendChild(
+          makePluginCard(
+            entry.name,
+            alternativeSettings,
+            alternativeConfidence,
+            "Catalog-matched alternative plugin"
+          )
+        );
+      });
 
-    alternativesArea.appendChild(grid);
+      alternativesArea.appendChild(grid);
+    }
+
+    if (unverifiedAlternatives.length) {
+      const warning = document.createElement("div");
+      warning.className = "plugin-warning";
+
+      warning.textContent =
+        "Unverified alternative names returned by the research: "+
+        [...new Set(unverifiedAlternatives)].join(", ")+
+        ". These are not displayed as verified Neural DSP products.";
+
+      alternativesArea.appendChild(warning);
+    }
   }
 
   const limitations = Array.isArray(data.limitations)
     ? data.limitations
     : [];
 
-  if (!limitations.length) {
+  const allLimitations = [...limitations];
+
+  if (!findPlugin(pluginName)) {
+    allLimitations.push(
+      "The primary plugin recommendation did not match the current verified product catalog. Its identity should be checked before treating it as an official Neural DSP product."
+    );
+  }
+
+  if (catalogLoadError) {
+    allLimitations.push(
+      "The live backend catalog could not be loaded. The frontend used its local fallback catalog for product matching. Catalog connection detail: "+catalogLoadError
+    );
+  }
+
+  if (!allLimitations.length) {
     limitationsArea.innerHTML = '<div class="empty">No limitations were returned.</div>';
   } else {
-    limitations.forEach(item => {
+    [...new Set(allLimitations.map(text))].forEach(item => {
       const warning = document.createElement("div");
       warning.className = "warning";
       warning.textContent = text(item);
@@ -1252,6 +1528,8 @@ function renderResearch(data) {
     <span>${escapeHTML(data.result_count ?? 0)} search results</span>
     <span>${escapeHTML(data.pages_fetched ?? 0)} pages fetched</span>
     <span>${escapeHTML(data.model_used || "AI model not specified")}</span>
+    <span>${catalogLoaded ? "Live catalog loaded" : "Local catalog fallback"}</span>
+    <span>${PLUGIN_CATALOG.length} catalog products</span>
   `;
 
   activateTab("overview");
@@ -1290,17 +1568,32 @@ $("researchForm").addEventListener("submit",async event => {
   $("resultsArea").style.display = "none";
   $("researchMeta").style.display = "none";
 
-  showStatus("Searching sources and building your guitar-tone report...","");
-
-  const params = new URLSearchParams({artist,song});
-  if (album) params.set("album",album);
+  showStatus("Loading product catalog and researching guitar tone...","");
 
   try {
+    /*
+      Ensure the catalog request has completed before
+      processing the research response.
+    */
+
+    await loadPluginCatalog();
+
+    showStatus("Searching sources and building your guitar-tone report...","");
+
+    const params = new URLSearchParams({artist,song});
+    if (album) params.set("album",album);
+
     const response = await fetch(
       `${API}/api/research?${params.toString()}`
     );
 
-    const data = await response.json();
+    let data;
+
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("The backend returned an invalid JSON response.");
+    }
 
     if (!response.ok || data.ok === false) {
       throw new Error(data.detail || data.error || "Research request failed.");
@@ -1327,6 +1620,14 @@ function showStatus(message,type) {
   area.className = "status "+(type || "");
   area.textContent = message;
 }
+
+/*
+  Load the catalog when the page opens.
+  Research will retry if the initial request fails.
+*/
+
+loadPluginCatalog();
+
 </script>
 
 </body>
