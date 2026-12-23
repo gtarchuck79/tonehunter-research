@@ -55,12 +55,10 @@ def search_web(artist, album, song):
         f'{artist} "{album}" recording studio engineer guitar tone',
         f'{artist} "{album}" guitar cabinet microphone',
         f'{artist} {song} guitar tone equipment',
-
         f'Neural DSP best plugin for {artist} {album} guitar tone',
         f'Neural DSP amp models channels plugin documentation',
         f'Neural DSP plugin effects signal chain controls manual',
         f'Neural DSP Archetype amp models cabinet microphones',
-
         f'site:tone3000.com {artist} {album} guitar NAM',
         f'site:tone3000.com {artist} guitar amp profile',
         f'guitar cabinet IR matching {artist} {album}',
@@ -319,7 +317,9 @@ def analyze_with_groq(prompt):
         data=body,
         headers={
             "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "User-Agent": "ToneHunterAI/0.6",
+            "Accept": "application/json"
         },
         method="POST"
     )
@@ -335,6 +335,7 @@ def analyze_with_groq(prompt):
             )
 
     except urllib.error.HTTPError as error:
+
         details = error.read().decode(
             "utf-8",
             errors="replace"
@@ -371,7 +372,6 @@ def analyze_with_ai(artist, album, song, results):
 
     errors = []
 
-    # Try Gemini first.
     try:
         return analyze_with_gemini(prompt)
 
@@ -380,7 +380,6 @@ def analyze_with_ai(artist, album, song, results):
             f"Gemini failed: {str(error)[:400]}"
         )
 
-    # Automatically switch to Groq.
     try:
         return analyze_with_groq(prompt)
 
