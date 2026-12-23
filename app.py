@@ -12,7 +12,7 @@ from ddgs import DDGS
 from google import genai
 from google.genai import types
 
-app = FastAPI(title="ToneHunter AI", version="0.7")
+app = FastAPI(title="ToneHunter AI", version="0.8")
 
 app.add_middleware(
     CORSMiddleware,
@@ -30,7 +30,7 @@ def home():
     return {
         "app": "ToneHunter AI",
         "status": "live",
-        "version": "0.7"
+        "version": "0.8"
     }
 
 
@@ -39,7 +39,7 @@ def health():
     return {
         "ok": True,
         "app": "ToneHunter AI",
-        "version": "0.7",
+        "version": "0.8",
         "gemini_configured": bool(os.getenv("GEMINI_API_KEY")),
         "groq_configured": bool(os.getenv("GROQ_API_KEY")),
         "primary_model": MODEL,
@@ -110,8 +110,8 @@ def build_prompt(artist, album, song, results):
         f"TITLE: {r['title']}\n"
         f"URL: {r['url']}\n"
         f"SEARCH QUERY: {r['search_query']}\n"
-        f"SEARCH SNIPPET: {r['snippet'][:900]}"
-        for r in results[:40]
+        f"SEARCH SNIPPET: {r['snippet'][:350]}"
+        for r in results[:12]
     )
 
     return f"""
@@ -511,7 +511,7 @@ def analyze_with_groq(prompt):
         "response_format": {
             "type": "json_object"
         },
-        "max_completion_tokens": 12000
+        "max_completion_tokens": 6000
     }
 
     body = json.dumps(payload).encode("utf-8")
@@ -522,7 +522,7 @@ def analyze_with_groq(prompt):
         headers={
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
-            "User-Agent": "ToneHunterAI/0.7",
+            "User-Agent": "ToneHunterAI/0.8",
             "Accept": "application/json"
         },
         method="POST"
@@ -622,7 +622,7 @@ def research(
         return {
             "ok": True,
             "app": "ToneHunter AI",
-            "version": "0.7",
+            "version": "0.8",
             "subject": f"{artist} {album} {song}".strip(),
             "result_count": len(results),
             "analysis": report["analysis"],
@@ -648,7 +648,7 @@ def research(
             content={
                 "ok": False,
                 "app": "ToneHunter AI",
-                "version": "0.7",
+                "version": "0.8",
                 "subject": f"{artist} {album} {song}".strip(),
                 "result_count": len(results),
                 "analysis": (
