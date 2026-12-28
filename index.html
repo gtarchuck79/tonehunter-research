@@ -1,1693 +1,201 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#090c12">
-<title>ToneHunter AI</title>
-
+<meta name="theme-color" content="#090909">
+<title>ToneHunter AI | Guitar Tone Research</title>
 <style>
-:root {
-  color-scheme:dark;
-  --bg:#090c12;
-  --panel:#121923;
-  --panel2:#0d141e;
-  --line:#26364a;
-  --text:#f2f5fa;
-  --muted:#91a2b8;
-  --accent:#42baff;
-  --green:#43d69a;
-  --yellow:#ffbd55;
-  --red:#ff7272;
-}
-
-* {box-sizing:border-box}
-
-body {
-  margin:0;
-  background:
-    radial-gradient(ellipse at 50% -20%,#18314b 0%,transparent 55%),
-    #090c12;
-  color:var(--text);
-  font-family:Arial,Helvetica,sans-serif;
-  line-height:1.55;
-}
-
-header {
-  padding:27px 18px 22px;
-  border-bottom:1px solid #30445b;
-  background:linear-gradient(110deg,#101b2a,#111722 65%,#172438);
-}
-
-.header-inner {max-width:1200px;margin:auto}
-
-.logo {
-  font-size:30px;
-  font-weight:800;
-  letter-spacing:2px;
-  text-shadow:0 0 22px #42baff35;
-}
-
-.logo span {color:var(--accent)}
-
-.tagline {
-  color:var(--muted);
-  font-size:13px;
-  margin-top:3px;
-  letter-spacing:.4px;
-}
-
-main {
-  max-width:1250px;
-  margin:auto;
-  padding:24px 18px;
-}
-
-.panel,.section-card {
-  background:linear-gradient(145deg,#151e2b,#101722);
-  border:1px solid #29394e;
-  border-radius:15px;
-  padding:18px;
-  margin-bottom:18px;
-  box-shadow:0 8px 25px #00000025;
-}
-
-.panel {padding:23px}
-
-h2 {font-size:19px;margin:0 0 14px;letter-spacing:.3px}
-h3 {font-size:16px;margin:0 0 9px;letter-spacing:.2px}
-.muted {color:var(--muted)}
-
-.form-grid {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:12px;
-}
-
-label {
-  display:block;
-  font-size:12px;
-  color:var(--muted);
-  margin-bottom:5px;
-}
-
-input {
-  width:100%;
-  padding:12px;
-  border-radius:9px;
-  border:1px solid #34465d;
-  background:#0a111b;
-  color:var(--text);
-  font-size:15px;
-  transition:border-color .2s,box-shadow .2s;
-}
-
-input:focus {
-  outline:none;
-  border-color:var(--accent);
-  box-shadow:0 0 0 3px #42baff20;
-}
-
-button {
-  cursor:pointer;
-  border:0;
-  border-radius:8px;
-  padding:12px 17px;
-  font-weight:700;
-  color:#07111b;
-  background:var(--accent);
-  font-size:14px;
-  transition:filter .2s,transform .2s;
-}
-
-button:hover:not(:disabled) {filter:brightness(1.15)}
-button:disabled {opacity:.5;cursor:wait}
-
-.search-button {
-  margin-top:14px;
-  width:100%;
-  min-height:49px;
-  font-size:15px;
-  letter-spacing:.4px;
-  background:linear-gradient(100deg,#168bd5,#42baff);
-  box-shadow:0 5px 20px #168bd530;
-}
-
-.status {
-  display:none;
-  margin-top:14px;
-  padding:12px;
-  border-radius:8px;
-  background:var(--panel2);
-  border:1px solid var(--line);
-  color:var(--muted);
-  font-size:13px;
-}
-
-.status.error {color:var(--red)}
-.status.success {color:var(--green)}
-
-.tabs {
-  display:flex;
-  gap:9px;
-  overflow-x:auto;
-  padding:8px 0 15px;
-  margin-bottom:10px;
-  scrollbar-width:thin;
-}
-
-.tab {
-  flex:0 0 auto;
-  background:#121a26;
-  color:var(--muted);
-  border:1px solid var(--line);
-  padding:10px 14px;
-  border-radius:9px;
-  transition:all .2s;
-}
-
-.tab.active {
-  background:#17334c;
-  border-color:var(--accent);
-  color:white;
-  box-shadow:0 0 14px #42baff20;
-}
-
-.tab-content {display:none}
-.tab-content.active {display:block}
-
-.tab-content .section-card {
-  animation:fadeIn .25s ease;
-}
-
-@keyframes fadeIn {
-  from {opacity:0;transform:translateY(5px)}
-  to {opacity:1;transform:translateY(0)}
-}
-
-.report-text {
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-  color:#dce5f1;
-  font-size:14px;
-}
-
-.gear-grid {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:14px;
-}
-
-.gear-card {
-  background:linear-gradient(150deg,#172231,#101722);
-  border:1px solid #304156;
-  border-radius:13px;
-  overflow:hidden;
-  min-width:0;
-  transition:transform .2s,border-color .2s;
-}
-
-.gear-card:hover {
-  transform:translateY(-3px);
-  border-color:var(--accent);
-}
-
-.gear-visual {
-  min-height:145px;
-  background:radial-gradient(circle at 50% 40%,#30445c,#111925 75%);
-  border-bottom:1px solid var(--line);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  flex-direction:column;
-  gap:7px;
-}
-
-.gear-icon {
-  font-size:54px;
-  line-height:1.2;
-  filter:drop-shadow(0 4px 8px #000);
-}
-
-.gear-category {
-  color:var(--muted);
-  font-size:10px;
-  letter-spacing:1.5px;
-  text-transform:uppercase;
-}
-
-.gear-info {padding:16px}
-
-.gear-brand {
-  color:var(--accent);
-  font-size:11px;
-  text-transform:uppercase;
-  letter-spacing:1px;
-  margin-bottom:5px;
-}
-
-.gear-name {
-  font-weight:800;
-  font-size:17px;
-  margin-bottom:8px;
-  overflow-wrap:anywhere;
-}
-
-.gear-settings {
-  color:#c0ccdc;
-  font-size:12px;
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-}
-
-.evidence {
-  display:inline-block;
-  padding:5px 9px;
-  border-radius:6px;
-  font-size:10px;
-  font-weight:800;
-  letter-spacing:.5px;
-  margin-top:10px;
-  background:#303b4b;
-  color:#d9e4f2;
-  border:1px solid #ffffff12;
-}
-
-.evidence.reported {background:#493b20;color:var(--yellow)}
-.evidence.verified {background:#173e32;color:var(--green)}
-.evidence.unknown {background:#3c3030;color:#ffaaaa}
-.evidence.suggested {background:#19364c;color:#8bcfff}
-
-.chain-group {
-  margin-bottom:30px;
-  padding:15px 0;
-  border-bottom:1px solid var(--line);
-}
-
-.chain-heading {
-  display:flex;
-  align-items:center;
-  flex-wrap:wrap;
-  gap:10px;
-  margin-bottom:16px;
-}
-
-.chain-heading h2 {margin:0;font-size:18px}
-.chain-heading small {color:var(--muted);font-size:11px}
-
-.chain-scroll {
-  width:100%;
-  overflow-x:auto;
-  padding:8px 4px 18px;
-  scrollbar-width:thin;
-  scrollbar-color:#49627d #111824;
-}
-
-.chain-flow {
-  display:flex;
-  align-items:center;
-  width:max-content;
-  min-width:100%;
-}
-
-.chain-node {
-  width:235px;
-  flex:0 0 235px;
-}
-
-.chain-node .gear-card {height:100%}
-
-.chain-connector {
-  width:55px;
-  flex:0 0 55px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  position:relative;
-}
-
-.chain-connector::before {
-  content:"";
-  width:100%;
-  height:2px;
-  background:linear-gradient(90deg,#247db4,#42baff);
-  opacity:.8;
-  box-shadow:0 0 8px #42baff55;
-}
-
-.chain-connector::after {
-  content:"";
-  position:absolute;
-  right:2px;
-  width:9px;
-  height:9px;
-  border-top:2px solid var(--accent);
-  border-right:2px solid var(--accent);
-  transform:rotate(45deg);
-}
-
-.chain-number {
-  color:var(--accent);
-  font-size:11px;
-  font-weight:800;
-  margin-bottom:7px;
-  letter-spacing:1.5px;
-}
-
-.plugin-grid {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:15px;
-}
-
-.plugin-card {
-  background:linear-gradient(145deg,#172231,#0e151f);
-  border:1px solid #304156;
-  border-radius:13px;
-  overflow:hidden;
-  min-width:0;
-}
-
-.plugin-image-wrap {
-  background:#090e16;
-  border-bottom:1px solid var(--line);
-  min-height:195px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  overflow:hidden;
-}
-
-.plugin-image {
-  width:100%;
-  display:block;
-  object-fit:contain;
-}
-
-.plugin-image-fallback {
-  min-height:175px;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  color:var(--muted);
-  padding:20px;
-  text-align:center;
-}
-
-.plugin-image-fallback .big-icon {font-size:42px}
-
-.plugin-info {padding:18px}
-.plugin-info h3 {font-size:18px;margin-bottom:6px}
-.plugin-description {font-size:12px;color:var(--muted);margin-bottom:10px}
-
-.plugin-link {
-  display:inline-block;
-  color:var(--accent);
-  text-decoration:none;
-  font-size:12px;
-  font-weight:700;
-  margin-top:10px;
-}
-
-.plugin-link:hover {text-decoration:underline}
-
-.settings-panel {
-  border-top:1px solid #34465d;
-  margin-top:13px;
-  padding-top:12px;
-}
-
-.settings-title {
-  color:var(--accent);
-  font-size:11px;
-  text-transform:uppercase;
-  letter-spacing:1px;
-  font-weight:800;
-  margin-bottom:8px;
-}
-
-.settings-list {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:7px;
-}
-
-.setting-row {
-  background:#101a28;
-  border:1px solid #304156;
-  border-radius:7px;
-  padding:7px 9px;
-  min-width:0;
-}
-
-.setting-name {
-  color:var(--muted);
-  font-size:10px;
-  display:block;
-  text-transform:capitalize;
-}
-
-.setting-value {
-  font-size:12px;
-  font-weight:700;
-  color:#eaf5ff;
-  overflow-wrap:anywhere;
-}
-
-.settings-raw {
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-  font-size:12px;
-  color:#dce5f1;
-}
-
-.plugin-warning {
-  background:#30271b;
-  border:1px solid #69522d;
-  color:#f0d39a;
-  border-radius:8px;
-  padding:12px;
-  font-size:12px;
-  margin-top:12px;
-}
-
-.empty {
-  padding:24px;
-  text-align:center;
-  background:#101925;
-  border:1px dashed #35465c;
-  border-radius:11px;
-  color:var(--muted);
-  font-size:14px;
-}
-
-.source {
-  padding:17px;
-  border-bottom:1px solid var(--line);
-  overflow-wrap:anywhere;
-}
-
-.source:hover {background:#182332}
-.source:last-child {border-bottom:0}
-.source a {color:var(--accent);text-decoration:none;font-weight:700}
-.source a:hover {text-decoration:underline}
-.source small {display:block;color:var(--muted);margin-top:4px}
-
-.warning {
-  border-left:3px solid var(--yellow);
-  padding:10px 12px;
-  margin:9px 0;
-  background:#252219;
-  color:#e9d8ad;
-  font-size:12px;
-  border-radius:0 9px 9px 0;
-}
-
-.meta {
-  display:flex;
-  flex-wrap:wrap;
-  gap:8px;
-  margin-top:12px;
-}
-
-.meta span {
-  background:#131e2c;
-  border:1px solid #304156;
-  padding:7px 11px;
-  border-radius:6px;
-  color:var(--muted);
-  font-size:11px;
-}
-
-@media(max-width:760px) {
-  main {padding:14px 11px}
-  .form-grid {grid-template-columns:1fr}
-  .gear-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .plugin-grid {grid-template-columns:1fr}
-
-  header {padding:20px 15px}
-  .logo {font-size:25px}
-  .panel {padding:17px}
-
-  .tabs {
-    margin-left:-3px;
-    margin-right:-3px;
-  }
-
-  .tab {
-    padding:10px 12px;
-    font-size:12px;
-  }
-
-  .chain-node {
-    width:215px;
-    flex-basis:215px;
-  }
-}
-
-@media(max-width:440px) {
-  .gear-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .gear-visual {min-height:110px}
-  .gear-info {padding:11px}
-  .gear-name {font-size:14px}
-  .gear-settings {font-size:11px}
-  .gear-icon {font-size:43px}
-  .chain-node {width:205px;flex-basis:205px}
-  .chain-connector {width:42px;flex-basis:42px}
+:root{--gold:#d6ad58;--gold2:#f0d28b;--ink:#080808;--cream:#eee4cf;--muted:#b8ad98}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(ellipse at top,#333 0,#111 48%,#050505 100%);color:var(--cream);font-family:Arial,Helvetica,sans-serif;padding:18px 10px 45px}
+.app{width:min(100%,900px);margin:0 auto}
+.amp-scene{position:relative;width:100%;aspect-ratio:1230/1278;overflow:hidden;border-radius:10px;box-shadow:0 22px 60px #000c,0 0 0 1px #9b783d}
+.amp-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+.overlay{position:absolute;z-index:2}
+.search-form{left:8.4%;top:47.7%;width:83.2%;height:7.4%;display:grid;grid-template-columns:1.28fr 1.25fr .88fr .88fr;gap:1.2%;align-items:center}
+.search-form input{min-width:0;width:100%;height:66%;border:1px solid #c69a43;border-radius:5px;background:rgba(8,8,8,.96);color:#fff;font-size:clamp(7px,1.25vw,14px);padding:0 5%;outline:none;box-shadow:inset 0 2px 6px #000}
+.search-form input:focus{border-color:#ffe2a0;box-shadow:0 0 0 2px #d3a64b55}
+.search-form button{height:66%;border:1px solid #f0c66e;border-radius:6px;background:linear-gradient(#f5d486,#b57a20);color:#171007;font-weight:900;font-style:italic;font-size:clamp(7px,1.2vw,14px);cursor:pointer;box-shadow:0 3px 7px #000}
+.search-form button:disabled{opacity:.65;cursor:wait}
+.status{left:27%;top:54.1%;width:46%;height:3.1%;display:flex;align-items:center;justify-content:center;text-align:center;color:#f3e5c3;font-size:clamp(6px,.95vw,11px);text-shadow:0 1px 2px #000;overflow:hidden}
+.status.error{color:#ff9388}.status.success{color:#b5f0a7}
+.tabs{left:7.4%;top:59.1%;width:85.3%;height:4.6%;display:grid;grid-template-columns:repeat(5,1fr);gap:.6%;align-items:stretch}
+.tab{border:1px solid #8d6b35;border-radius:4px;background:linear-gradient(#171717,#050505);color:#e1bd70;font-size:clamp(6px,.95vw,11px);font-weight:900;font-style:italic;cursor:pointer;text-transform:uppercase;padding:0 2px;text-shadow:0 1px 2px #000}
+.tab.active{background:linear-gradient(#f0d18a,#bd8b35);color:#171007;text-shadow:none}
+.report-window{left:7.2%;top:64.9%;width:85.8%;height:18.4%;padding:1.5% 2%;overflow:auto;background:rgba(5,5,5,.96);border:1px solid #c69a43;border-radius:8px;box-shadow:inset 0 0 18px #000}
+.panel{display:none}.panel.active{display:block}
+.panel h2{margin:0 0 8px;color:#e7bd66;font-size:clamp(10px,1.45vw,16px);font-style:italic;text-transform:uppercase;letter-spacing:.8px}
+.panel h3{color:#e5c477;font-size:clamp(9px,1.15vw,13px);margin:10px 0 5px}
+.panel p,.panel li{font-size:clamp(8px,1.02vw,12px);line-height:1.45;color:#eee5d4;margin:5px 0}
+.panel ul{padding-left:18px}
+.result-card,.plugin-card{padding:7px 9px;margin:6px 0;border:1px solid #594522;border-left:3px solid #c79b48;background:#15120d;border-radius:3px}
+.result-card strong{color:#f0ce80}
+.evidence{display:inline-block;margin:2px 4px 2px 0;padding:2px 5px;border-radius:3px;background:#34302a;color:#e9dec5;font-size:8px;font-weight:bold}
+.evidence.verified{background:#24452b;color:#b5efb6}.evidence.reported{background:#4a3b1c;color:#f2d78c}.evidence.inferred{background:#40304c;color:#e0c0f1}.evidence.unknown{background:#333;color:#ccc}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.chain-item{padding:7px 9px;background:linear-gradient(#302719,#14110c);border:1px solid #a17b3d;border-radius:4px;color:#f0d89f;font-size:clamp(8px,1vw,12px)}
+.chain-arrow{color:#e3b951}
+.source-link{display:block;color:#e8c26f;font-size:clamp(8px,1vw,12px);padding:5px 0;border-bottom:1px solid #383024;overflow-wrap:anywhere}
+.empty{color:#b9ae98;font-size:clamp(8px,1vw,12px);padding:8px 0}
+.below{margin:18px auto 0;padding:14px 16px;background:linear-gradient(145deg,#1c1a16,#0a0a0a);border:1px solid #70552b;border-radius:6px;box-shadow:0 8px 25px #0008}
+.below h2{font-size:12px;letter-spacing:2px;color:#dfbb70;margin:0 0 10px;text-transform:uppercase}
+.below p{font-size:12px;color:#c9bea9;line-height:1.5;margin:0}
+.footer{text-align:center;margin:18px 0 0;color:#897b61;font-size:10px;letter-spacing:2px}
+@media(max-width:600px){
+ body{padding:8px 4px 25px}
+ .amp-scene{border-radius:5px}
+ .search-form{gap:1%;left:8.2%;width:83.8%}
+ .search-form input{padding:0 3%;border-radius:3px}
+ .search-form button{border-radius:3px}
+ .report-window{padding:1.3% 1.6%}
+ .panel h2{margin-bottom:4px}
+ .panel p,.panel li{line-height:1.25;margin:3px 0}
+ .below{margin-top:10px;padding:11px}
 }
 </style>
 </head>
-
 <body>
-
-<header>
-  <div class="header-inner">
-    <div class="logo">TONEHUNTER <span>AI</span></div>
-    <div class="tagline">Guitar tone research, equipment discovery and signal-chain building</div>
+<main class="app">
+  <div class="amp-scene" aria-label="ToneHunter amplifier-inspired interface">
+    <img class="amp-photo" src="tonehunter-amp.png" alt="Photorealistic ToneHunter JCM 800-inspired amplifier stack">
+    <form class="overlay search-form" id="researchForm">
+      <input id="artist" name="artist" aria-label="Artist or band" placeholder="Artist / Band" required>
+      <input id="album" name="album" aria-label="Album" placeholder="Album (optional)">
+      <input id="song" name="song" aria-label="Song" placeholder="Song">
+      <button id="go" type="submit">HUNT TONE ▶</button>
+    </form>
+    <div class="overlay status" id="status" role="status">Connecting to ToneHunter research engine...</div>
+    <nav class="overlay tabs" id="reportTabs" aria-label="Research sections">
+      <button class="tab active" data-tab="overview" type="button">Overview</button>
+      <button class="tab" data-tab="gear" type="button">Historical Gear</button>
+      <button class="tab" data-tab="chain" type="button">Signal Chain</button>
+      <button class="tab" data-tab="plugins" type="button">Neural DSP / NAM</button>
+      <button class="tab" data-tab="sources" type="button">Sources</button>
+    </nav>
+    <section class="overlay report-window" id="reportWindow" aria-live="polite">
+      <div class="panel active" id="overview"><h2>Tone Overview</h2><div id="overviewContent"><div class="empty">Enter an artist, album, or song above and press HUNT TONE.</div></div></div>
+      <div class="panel" id="gear"><h2>Historical Gear</h2><div id="gearContent"></div></div>
+      <div class="panel" id="chain"><h2>Signal Chain</h2><div id="chainContent"></div></div>
+      <div class="panel" id="plugins"><h2>Neural DSP / NAM Matches</h2><div id="pluginContent"></div></div>
+      <div class="panel" id="sources"><h2>Research Sources</h2><div id="sourcesContent"></div></div>
+    </section>
   </div>
-</header>
 
-<main>
-
-<section class="panel">
-  <h2>Research a Guitar Tone</h2>
-
-  <form id="researchForm">
-    <div class="form-grid">
-      <div>
-        <label for="artist">Artist / Band</label>
-        <input id="artist" value="Sevendust" required>
-      </div>
-
-      <div>
-        <label for="album">Album</label>
-        <input id="album" placeholder="Album name">
-      </div>
-
-      <div>
-        <label for="song">Song</label>
-        <input id="song" value="Praise">
-      </div>
-    </div>
-
-    <button class="search-button" id="searchButton" type="submit">
-      Research Guitar Tone
-    </button>
-  </form>
-
-  <div class="status" id="status"></div>
-  <div class="meta" id="researchMeta" style="display:none"></div>
-</section>
-
-<div id="resultsArea" style="display:none">
-
-  <nav class="tabs">
-    <button class="tab active" data-tab="overview">Overview</button>
-    <button class="tab" data-tab="historical">Historical Gear</button>
-    <button class="tab" data-tab="chain">Signal Chain</button>
-    <button class="tab" data-tab="neural">Neural DSP / NAM</button>
-    <button class="tab" data-tab="sources">Sources</button>
-  </nav>
-
-  <section class="tab-content active" id="tab-overview">
-    <div class="section-card">
-      <h2>Tone Overview</h2>
-      <div class="report-text" id="overviewText"></div>
-    </div>
-
-    <div class="section-card">
-      <h2>Research Warnings</h2>
-      <div id="warnings"></div>
-    </div>
+  <section class="below">
+    <h2>ToneHunter AI Research Engine</h2>
+    <p>Search an artist, album, or song to investigate guitar equipment, recording techniques, signal chains, and compatible amp-sim or NAM options. Evidence labels distinguish verified information, reported equipment, inference, and unknown details.</p>
   </section>
-
-  <section class="tab-content" id="tab-historical">
-    <div class="section-card">
-      <h2>Historical Equipment</h2>
-      <p class="muted">Equipment reported for the original recording. Unverified claims remain labeled accordingly.</p>
-      <div class="gear-grid" id="historicalGrid"></div>
-    </div>
-  </section>
-
-  <section class="tab-content" id="tab-chain">
-    <div class="section-card">
-      <h2>Visual Guitar Signal Chain</h2>
-      <p class="muted">Follow the signal from left to right. Swipe horizontally on smaller screens.</p>
-      <div id="historicalChain" class="chain-group"></div>
-      <div id="modernChain" class="chain-group"></div>
-    </div>
-  </section>
-
-  <section class="tab-content" id="tab-neural">
-    <div class="section-card">
-      <h2>Recommended Neural DSP / NAM Plugin</h2>
-      <div id="recommendedPlugin"></div>
-    </div>
-
-    <div class="section-card">
-      <h2>Plugin Internal Signal Chain</h2>
-      <div id="neuralInternal"></div>
-    </div>
-
-    <div class="section-card">
-      <h2>Alternative Plugins</h2>
-      <div id="alternativePlugins"></div>
-    </div>
-
-    <div class="section-card">
-      <h2>Plugin Limitations</h2>
-      <div id="neuralLimitations"></div>
-    </div>
-  </section>
-
-  <section class="tab-content" id="tab-sources">
-    <div class="section-card">
-      <h2>Research Sources</h2>
-      <div id="sourcesList"></div>
-    </div>
-  </section>
-
-</div>
+  <div class="footer">TONEHUNTER AI • RESEARCH YOUR SOUND</div>
 </main>
 
 <script>
-const API = "https://tonehunter-research.onrender.com";
-
-const PLUGIN_CATALOG = [
-  {
-    name:"Fortin Nameless Suite X",
-    aliases:[
-      "fortin nameless suite x",
-      "fortin nameless suite",
-      "nameless suite x",
-      "nameless suite"
-    ],
-    image:"https://images.ctfassets.net/8puu65w27ud0/3NGdF2qCD9umcRGKcdkqp4/c22148b887f36b4b2c8c11da4b121caf/nameless-ui-img-blackout.png?w=900",
-    url:"https://neuraldsp.com/plugins/fortin-nameless-suite",
-    description:"Official Neural DSP Fortin Nameless Suite X interface.",
-    catalog_status:"Official product page"
-  },
-  {
-    name:"Archetype: Gojira X",
-    aliases:[
-      "archetype gojira x",
-      "archetype gojira",
-      "gojira x"
-    ],
-    image:"https://images.ctfassets.net/8puu65w27ud0/3GZTR4l2KNtbquiYsztlKW/74b876bbd132c28bd9b3bfb0c7059edf/a-gojira-x-ui.png?w=900",
-    url:"https://neuraldsp.com/plugins/archetype-gojira",
-    description:"Official Neural DSP Archetype: Gojira X interface.",
-    catalog_status:"Official product page"
-  },
-  {
-    name:"Archetype: Nolly X",
-    aliases:[
-      "archetype nolly x",
-      "archetype nolly",
-      "nolly x",
-      "nolly",
-      "original nolly"
-    ],
-    image:null,
-    url:"https://neuraldsp.com/plugins/archetype-nolly",
-    description:"Neural DSP Archetype: Nolly X. Legacy Nolly references are normalized to this current product entry.",
-    catalog_status:"Official product page verified"
-  }
-];
-
-let catalogLoaded = false;
-let catalogLoadError = "";
-
+"use strict";
+const API_BASE = "https://tonehunter-research.onrender.com";
+let catalogData = null;
 const $ = id => document.getElementById(id);
 
-function text(value) {
-  if (value === null || value === undefined) return "";
-
-  if (typeof value === "string" ||
-      typeof value === "number" ||
-      typeof value === "boolean") {
-    return String(value);
-  }
-
-  if (Array.isArray(value)) {
-    return value.map(text).filter(Boolean).join("\n");
-  }
-
-  if (typeof value === "object") {
-    return Object.entries(value)
-      .map(([key,val]) => key + ": " + text(val))
-      .join("\n");
-  }
-
-  return "";
+function text(v){return v===null||v===undefined?"":String(v)}
+function esc(v){return text(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
+function first(o,keys){if(!o||typeof o!=="object")return undefined;for(const k of keys)if(o[k]!==undefined&&o[k]!==null&&o[k]!=="")return o[k]}
+function arr(v){return Array.isArray(v)?v:(v==null?[]:[v])}
+function safeUrl(v){try{const u=new URL(v);return ["https:","http:"].includes(u.protocol)?u.href:""}catch{return ""}}
+function status(msg,type=""){$("status").textContent=msg;$("status").className="overlay status "+type}
+function inline(v){return esc(v).replace(/\*\*(.*?)\*\*/g,"<strong>$1</strong>").replace(/\*(.*?)\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>")}
+function renderBody(v){
+ const s=text(v).trim();if(!s)return '<div class="empty">No information returned for this section.</div>';
+ let html="",list=false;
+ const close=()=>{if(list){html+="</ul>";list=false}};
+ for(const raw of s.split(/\r?\n/)){const line=raw.trim();if(!line){close();continue}
+  if(/^#{1,3}\s/.test(line)){close();const n=Math.min(3,line.match(/^#+/)[0].length);html+=`<h${n}>${inline(line.replace(/^#{1,3}\s*/,""))}</h${n}>`;continue}
+  if(/^[-*•]\s/.test(line)){if(!list){html+="<ul>";list=true}html+=`<li>${inline(line.replace(/^[-*•]\s*/,""))}</li>`;continue}
+  close();html+=`<p>${inline(line)}</p>`;
+ }
+ close();return html;
 }
-
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  })[char]);
+function splitSections(s){
+ const out={overview:""};let current="overview";
+ const map={"tone overview":"overview","tone summary":"overview","overview":"overview","historical gear":"gear","gear":"gear","guitars":"gear","pickups":"gear","amplifiers":"gear","amps":"gear","pedals":"gear","cabinets":"gear","microphones":"gear","signal chain":"chain","signal path":"chain","recording chain":"chain","neural dsp":"plugins","nam matches":"plugins","plugin matches":"plugins","plugins":"plugins","sources":"sources","references":"sources"};
+ for(const raw of text(s).split(/\r?\n/)){const line=raw.trim(),h=line.replace(/^#{1,4}\s*/,"").replace(/:$/,"").trim().toLowerCase();if(/^#{1,4}\s/.test(line)&&map[h]){current=map[h];out[current]??="";continue}out[current]=(out[current]||"")+raw+"\n"}
+ return out;
 }
+function badge(v){const s=text(v||"UNKNOWN").toUpperCase(),k=["VERIFIED","REPORTED","INFERRED","UNKNOWN"].includes(s)?s:"UNKNOWN";return `<span class="evidence ${k.toLowerCase()}">${k}</span>`}
+function analysis(d){return text(first(d,["analysis","report","content","result","text","response"]))}
+function sources(d){return arr(first(d,["sources","source_urls","references","citations","pages"])||(Array.isArray(d.results)?d.results:[]))}
+function gear(d){return arr(first(d,["gear","historical_gear","equipment","gear_items","gear_evidence"]))}
+function chain(d){return arr(first(d,["signal_chain","signalChain","chain","signal_path"]))}
+function plugins(d){return arr(first(d,["plugins","plugin_matches","neural_dsp","nam_matches","matches"]))}
 
-function safeURL(value) {
-  try {
-    const url = new URL(value);
-    if (url.protocol === "http:" || url.protocol === "https:") {
-      return url.href;
-    }
-  } catch {}
-
-  return "";
+function renderOverview(d){
+ const parts=splitSections(analysis(d)),summary=first(d,["summary","tone_overview","overview"]);
+ $("overviewContent").innerHTML=(typeof summary==="string"&&summary.trim()?renderBody(summary):"")+renderBody(parts.overview||analysis(d));
 }
-
-function normalizePluginName(value) {
-  return text(value)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g," ")
-    .trim();
+function renderGear(d){
+ let html="",items=gear(d),parts=splitSections(analysis(d));
+ for(const x of items){
+  if(typeof x==="string"){html+=`<div class="result-card">${renderBody(x)}</div>`;continue}
+  const name=first(x,["name","item","gear","title","product"]),cat=first(x,["category","type","kind"]),ev=first(x,["evidence","confidence","status"]),details=first(x,["details","description","notes","reason"]),url=safeUrl(first(x,["source","url","link"]));
+  html+=`<div class="result-card"><strong>${esc(name||"Gear item")}</strong>${cat?`<p>${esc(cat)}</p>`:""}${badge(ev)}${details?`<p>${esc(details)}</p>`:""}${url?`<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">View source</a>`:""}</div>`;
+ }
+ if(parts.gear)html+=renderBody(parts.gear);
+ $("gearContent").innerHTML=html||'<div class="empty">No separate gear list was returned. Check Overview and Sources for available research.</div>';
 }
-
-function normalizeCatalogProduct(item) {
-  if (!item || typeof item !== "object") return null;
-
-  const name = text(
-    item.name ||
-    item.title ||
-    item.product_name ||
-    item.plugin_name
-  ).trim();
-
-  if (!name) return null;
-
-  const aliases = Array.isArray(item.aliases)
-    ? item.aliases.map(text).filter(Boolean)
-    : [];
-
-  const image = safeURL(
-    item.image_url ||
-    item.image ||
-    item.imageUrl ||
-    ""
-  );
-
-  const url = safeURL(
-    item.product_url ||
-    item.url ||
-    item.product_page ||
-    ""
-  );
-
-  return {
-    name,
-    aliases:[...new Set([name,...aliases])],
-    image:image || null,
-    url:url || null,
-    description:text(item.description || item.summary || ""),
-    catalog_status:text(
-      item.catalog_status ||
-      item.status ||
-      "Returned by backend catalog"
-    ),
-    slug:text(item.slug || "")
-  };
+function renderChain(d){
+ let html="",items=chain(d),parts=splitSections(analysis(d));
+ if(items.length){html+='<div class="chain">';items.forEach((x,i)=>{const name=typeof x==="string"?x:first(x,["name","item","title","device","stage"])||"Unknown stage";html+=`<div class="chain-item">${esc(name)}</div>`;if(i<items.length-1)html+='<span class="chain-arrow">➜</span>'});html+="</div>";
+  for(const x of items)if(x&&typeof x==="object"){const details=first(x,["details","settings","description","notes"]);if(details)html+=`<div class="result-card"><strong>${esc(first(x,["name","item","title"])||"Stage settings")}</strong><p>${esc(details)}</p></div>`}
+ }
+ if(parts.chain)html+=renderBody(parts.chain);
+ $("chainContent").innerHTML=html||'<div class="empty">No structured signal chain was returned.</div>';
 }
-
-function collectCatalogProducts(data) {
-  if (!data || typeof data !== "object") return [];
-
-  const possibleArrays = [
-    data.neural_dsp,
-    data.neural_plugins,
-    data.neural_catalog,
-    data.plugins,
-    data.products,
-    data.items
-  ];
-
-  const found = [];
-
-  possibleArrays.forEach(list => {
-    if (Array.isArray(list)) {
-      list.forEach(item => {
-        const normalized = normalizeCatalogProduct(item);
-        if (normalized) found.push(normalized);
-      });
-    }
-  });
-
-  const wrappers = [
-    data.catalog,
-    data.bundle,
-    data.data
-  ];
-
-  wrappers.forEach(wrapper => {
-    if (wrapper && typeof wrapper === "object") {
-      found.push(...collectCatalogProducts(wrapper));
-    }
-  });
-
-  return found;
+function renderPlugins(d){
+ let html="",items=plugins(d),parts=splitSections(analysis(d));
+ for(const x of items){
+  if(typeof x==="string"){html+=`<div class="plugin-card">${renderBody(x)}</div>`;continue}
+  const name=first(x,["name","title","plugin","product"]),type=first(x,["type","brand","platform"]),desc=first(x,["description","reason","notes","details"]),settings=first(x,["settings","starting_settings","suggested_settings"]),match=first(x,["match_type","match","status"]);
+  html+=`<div class="plugin-card"><h3>${esc(name||"Plugin match")}</h3>${type?`<p>${esc(type)}</p>`:""}${match?badge(match):""}${desc?`<p>${esc(desc)}</p>`:""}${settings?`<p><strong>Suggested settings:</strong> ${esc(typeof settings==="object"?JSON.stringify(settings):settings)}</p>`:""}</div>`;
+ }
+ if(parts.plugins)html+=renderBody(parts.plugins);
+ $("pluginContent").innerHTML=html||'<div class="empty">No specific Neural DSP or NAM matches were returned.</div>';
 }
-
-function mergePluginCatalog(products) {
-  if (!Array.isArray(products)) return;
-
-  products.forEach(product => {
-    const normalized = normalizeCatalogProduct(product);
-    if (!normalized) return;
-
-    const slug = normalized.slug.toLowerCase();
-    const name = normalizePluginName(normalized.name);
-
-    const existingIndex = PLUGIN_CATALOG.findIndex(existing => {
-      const existingSlug = text(existing.slug).toLowerCase();
-
-      return (
-        (slug && existingSlug && slug === existingSlug) ||
-        normalizePluginName(existing.name) === name
-      );
-    });
-
-    if (existingIndex >= 0) {
-      const existing = PLUGIN_CATALOG[existingIndex];
-
-      PLUGIN_CATALOG[existingIndex] = {
-        ...existing,
-        ...normalized,
-        image:normalized.image || existing.image || null,
-        url:normalized.url || existing.url || null,
-        aliases:[
-          ...new Set([
-            ...(existing.aliases || []),
-            ...(normalized.aliases || [])
-          ])
-        ]
-      };
-    } else {
-      PLUGIN_CATALOG.push(normalized);
-    }
-  });
-
-  const nollyExists = PLUGIN_CATALOG.some(plugin =>
-    normalizePluginName(plugin.name) === "archetype nolly x"
-  );
-
-  if (!nollyExists) {
-    PLUGIN_CATALOG.push({
-      name:"Archetype: Nolly X",
-      aliases:[
-        "archetype nolly x",
-        "archetype nolly",
-        "nolly x",
-        "nolly",
-        "original nolly"
-      ],
-      image:null,
-      url:"https://neuraldsp.com/plugins/archetype-nolly",
-      description:"Official Neural DSP Archetype: Nolly X product page.",
-      catalog_status:"Official product page verified"
-    });
-  }
+function renderSources(d){
+ let html="";sources(d).forEach((x,i)=>{const url=typeof x==="string"?safeUrl(x):safeUrl(first(x,["url","link","href","source"]));const title=typeof x==="string"?x:first(x,["title","name","label","url"])||"Research source "+(i+1);if(url)html+=`<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`;else if(title)html+=`<div class="result-card">${esc(title)}</div>`});
+ const p=splitSections(analysis(d));if(p.sources)html+=renderBody(p.sources);
+ $("sourcesContent").innerHTML=html||'<div class="empty">No clickable source links were returned.</div>';
 }
-
-async function loadPluginCatalog() {
-  try {
-    const response = await fetch(`${API}/api/catalog`, {
-      method:"GET",
-      headers:{"Accept":"application/json"}
-    });
-
-    if (!response.ok) {
-      throw new Error("Catalog request returned HTTP "+response.status);
-    }
-
-    const data = await response.json();
-    const products = collectCatalogProducts(data);
-
-    mergePluginCatalog(products);
-
-    catalogLoaded = true;
-    catalogLoadError = "";
-
-    return {
-      ok:true,
-      count:PLUGIN_CATALOG.length,
-      backendCount:products.length
-    };
-
-  } catch (error) {
-    catalogLoadError = error.message;
-    catalogLoaded = false;
-
-    return {
-      ok:false,
-      count:PLUGIN_CATALOG.length,
-      error:error.message
-    };
-  }
+function showReport(d){
+ renderOverview(d);renderGear(d);renderChain(d);renderPlugins(d);renderSources(d);
 }
-
-function getReportSections(report) {
-  const sections = {};
-  const regex = /^\s*(?:#{1,6}\s*)?(\d{1,2})[.)]\s+([^\n]+)$/gm;
-  const matches = [];
-  let match;
-
-  while ((match = regex.exec(report)) !== null) {
-    matches.push({
-      number:Number(match[1]),
-      start:match.index,
-      end:regex.lastIndex
-    });
-  }
-
-  matches.forEach((item,index) => {
-    const next = matches[index+1];
-    const end = next ? next.start : report.length;
-
-    sections[item.number] = report
-      .slice(item.end,end)
-      .trim();
-  });
-
-  return sections;
-}
-
-function evidenceClass(value) {
-  const v = text(value).toLowerCase();
-
-  if (v.includes("verified")) return "verified";
-  if (v.includes("reported")) return "reported";
-  if (v.includes("suggested") || v.includes("inferred")) return "suggested";
-
-  return "unknown";
-}
-
-function iconFor(item) {
-  const value = (
-    text(item.name)+" "+
-    text(item.gear)+" "+
-    text(item.model)+" "+
-    text(item.stage)
-  ).toLowerCase();
-
-  if (value.includes("guitar") || value.includes("dean") ||
-      value.includes("prs") || value.includes("fender")) return "🎸";
-
-  if (value.includes("amp") || value.includes("randall") ||
-      value.includes("mesa") || value.includes("marshall")) return "🔊";
-
-  if (value.includes("cab") || value.includes("speaker") ||
-      value.includes("ir")) return "📦";
-
-  if (value.includes("pedal") || value.includes("boost") ||
-      value.includes("overdrive")) return "🎛️";
-
-  if (value.includes("microphone") || value.includes("mic")) return "🎙️";
-
-  if (value.includes("reverb") || value.includes("delay")) return "✨";
-
-  if (value.includes("plugin") || value.includes("neural") ||
-      value.includes("simulation")) return "💻";
-
-  return "🎚️";
-}
-
-function brandFor(item) {
-  const value = text(item.gear)+" "+text(item.model)+" "+text(item.name);
-
-  const brands = [
-    "Neural DSP","Randall","Dean","PRS","Mesa Boogie",
-    "Mesa","Marshall","Fender","Gibson","Positive Grid",
-    "Tone3000","Reaper"
-  ];
-
-  for (const brand of brands) {
-    if (value.toLowerCase().includes(brand.toLowerCase())) {
-      return brand;
-    }
-  }
-
-  return "Equipment";
-}
-
-function makeGearCard(item) {
-  const name = text(item.gear || item.model || item.name || "Equipment");
-  const settings = text(item.settings || item.description || "No settings supplied.");
-  const status = text(item.evidence || item.status || "UNKNOWN");
-  const category = text(item.name || "Signal-chain stage");
-
-  const card = document.createElement("article");
-  card.className = "gear-card";
-
-  card.innerHTML = `
-    <div class="gear-visual">
-      <div class="gear-icon">${iconFor(item)}</div>
-      <div class="gear-category">${escapeHTML(category)}</div>
-    </div>
-    <div class="gear-info">
-      <div class="gear-brand">${escapeHTML(brandFor(item))}</div>
-      <div class="gear-name">${escapeHTML(name)}</div>
-      <div class="gear-settings">${escapeHTML(settings)}</div>
-      <span class="evidence ${evidenceClass(status)}">${escapeHTML(status)}</span>
-    </div>
-  `;
-
-  return card;
-}
-
-function makeChainCards(items,target) {
-  target.innerHTML = "";
-
-  if (!Array.isArray(items) || !items.length) {
-    target.innerHTML = '<div class="empty">No equipment stages were returned for this chain.</div>';
-    return;
-  }
-
-  const scroll = document.createElement("div");
-  scroll.className = "chain-scroll";
-
-  const flow = document.createElement("div");
-  flow.className = "chain-flow";
-
-  items.forEach((item,index) => {
-    if (index > 0) {
-      const connector = document.createElement("div");
-      connector.className = "chain-connector";
-      flow.appendChild(connector);
-    }
-
-    const node = document.createElement("div");
-    node.className = "chain-node";
-
-    const number = document.createElement("div");
-    number.className = "chain-number";
-    number.textContent = "STAGE " + (index+1);
-
-    node.appendChild(number);
-    node.appendChild(makeGearCard(item));
-    flow.appendChild(node);
-  });
-
-  scroll.appendChild(flow);
-  target.appendChild(scroll);
-}
-
-function renderSignalChain(chain) {
-  const historical = [];
-  const modern = [];
-
-  if (Array.isArray(chain)) {
-    chain.forEach(item => {
-      const status = (
-        text(item.status)+" "+text(item.evidence)
-      ).toLowerCase();
-
-      if (
-        status.includes("historical") ||
-        status.includes("reported") ||
-        status.includes("verified")
-      ) {
-        historical.push(item);
-      } else {
-        modern.push(item);
-      }
-    });
-  }
-
-  $("historicalChain").innerHTML = `
-    <div class="chain-heading">
-      <h2>Historical Recording Chain</h2>
-      <small>Original equipment claims</small>
-    </div>
-  `;
-
-  $("modernChain").innerHTML = `
-    <div class="chain-heading">
-      <h2>Modern Recreation Chain</h2>
-      <small>Suggested equipment and alternatives</small>
-    </div>
-  `;
-
-  makeChainCards(historical,$("historicalChain"));
-  makeChainCards(modern,$("modernChain"));
-}
-
-function renderHistoricalGear(chain) {
-  const grid = $("historicalGrid");
-  grid.innerHTML = "";
-
-  const items = Array.isArray(chain)
-    ? chain.filter(item => {
-        const status = (
-          text(item.status)+" "+text(item.evidence)
-        ).toLowerCase();
-
-        return status.includes("historical") ||
-               status.includes("reported") ||
-               status.includes("verified");
-      })
-    : [];
-
-  if (!items.length) {
-    grid.innerHTML = '<div class="empty">No historical gear stages were returned.</div>';
-    return;
-  }
-
-  items.forEach(item => grid.appendChild(makeGearCard(item)));
-}
-
-function findPlugin(name) {
-  const normalized = normalizePluginName(name);
-
-  if (!normalized) return null;
-
-  return PLUGIN_CATALOG.find(plugin =>
-    (plugin.aliases || []).some(alias =>
-      normalized === normalizePluginName(alias)
-    ) ||
-    normalized === normalizePluginName(plugin.name)
-  ) || null;
-}
-
-function makeSettingsPanel(settings,title) {
-  const panel = document.createElement("div");
-  panel.className = "settings-panel";
-
-  const heading = document.createElement("div");
-  heading.className = "settings-title";
-  heading.textContent = title || "Recommended starting settings";
-  panel.appendChild(heading);
-
-  if (settings === null || settings === undefined || settings === "") {
-    const empty = document.createElement("div");
-    empty.className = "muted";
-    empty.textContent = "No plugin-specific settings were returned by the research.";
-    panel.appendChild(empty);
-    return panel;
-  }
-
-  if (typeof settings === "string" || typeof settings === "number") {
-    const raw = document.createElement("div");
-    raw.className = "settings-raw";
-    raw.textContent = text(settings);
-    panel.appendChild(raw);
-    return panel;
-  }
-
-  if (Array.isArray(settings)) {
-    const raw = document.createElement("div");
-    raw.className = "settings-raw";
-    raw.textContent = settings.map(text).join("\n");
-    panel.appendChild(raw);
-    return panel;
-  }
-
-  if (typeof settings === "object") {
-    const list = document.createElement("div");
-    list.className = "settings-list";
-
-    Object.entries(settings).forEach(([key,value]) => {
-      const row = document.createElement("div");
-      row.className = "setting-row";
-
-      const name = document.createElement("span");
-      name.className = "setting-name";
-      name.textContent = key.replace(/_/g," ");
-
-      const val = document.createElement("span");
-      val.className = "setting-value";
-      val.textContent = text(value);
-
-      row.appendChild(name);
-      row.appendChild(val);
-      list.appendChild(row);
-    });
-
-    panel.appendChild(list);
-    return panel;
-  }
-
-  return panel;
-}
-
-function makePluginCard(pluginName,settings,confidence,description) {
-  const card = document.createElement("article");
-  card.className = "plugin-card";
-
-  const match = findPlugin(pluginName);
-
-  if (match && match.image) {
-    const imageWrap = document.createElement("div");
-    imageWrap.className = "plugin-image-wrap";
-
-    const img = document.createElement("img");
-    img.className = "plugin-image";
-    img.src = match.image;
-    img.alt = match.name+" official plugin interface";
-    img.loading = "lazy";
-
-    img.onerror = () => {
-      imageWrap.innerHTML = `
-        <div class="plugin-image-fallback">
-          <div class="big-icon">🎛️</div>
-          <div>Official interface image could not load.</div>
-        </div>
-      `;
-    };
-
-    imageWrap.appendChild(img);
-    card.appendChild(imageWrap);
-
-  } else {
-    const fallback = document.createElement("div");
-    fallback.className = "plugin-image-fallback";
-
-    fallback.innerHTML = `
-      <div class="big-icon">🎛️</div>
-      <strong>${match ? "No verified interface image available" : "Product not verified"}</strong>
-      <span>${match
-        ? "The product is in the catalog, but no verified image is available."
-        : "This name did not match a product in the current catalog."}</span>
-    `;
-
-    card.appendChild(fallback);
-  }
-
-  const info = document.createElement("div");
-  info.className = "plugin-info";
-
-  const title = document.createElement("h3");
-  title.textContent = match
-    ? match.name
-    : text(pluginName || "Plugin not specified");
-
-  info.appendChild(title);
-
-  if (description) {
-    const desc = document.createElement("div");
-    desc.className = "plugin-description";
-    desc.textContent = text(description);
-    info.appendChild(desc);
-  }
-
-  if (match) {
-    const official = document.createElement("div");
-    official.className = "muted";
-    official.style.fontSize = "11px";
-    official.textContent = "Matched to the Neural DSP product catalog.";
-    info.appendChild(official);
-
-    const linkURL = safeURL(match.url);
-
-    if (linkURL) {
-      const link = document.createElement("a");
-      link.className = "plugin-link";
-      link.href = linkURL;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = "View official plugin page";
-      info.appendChild(link);
-    }
-
-  } else {
-    const warning = document.createElement("div");
-    warning.className = "plugin-warning";
-    warning.textContent =
-      "This product name is not present in the verified catalog. Treat this recommendation as unverified until its official product identity is confirmed.";
-    info.appendChild(warning);
-  }
-
-  info.appendChild(makeSettingsPanel(settings,"Recommended starting settings"));
-
-  if (confidence) {
-    const badge = document.createElement("span");
-    badge.className = "evidence "+evidenceClass(confidence);
-    badge.textContent = text(confidence);
-    info.appendChild(badge);
-  }
-
-  card.appendChild(info);
-  return card;
-}
-
-function getRecommendedSettings(data) {
-  return data.recommended_settings ||
-         data.plugin_settings ||
-         data.amp_settings ||
-         data.settings ||
-         data.controls ||
-         null;
-}
-
-function getPluginName(data) {
-  return data.recommended_plugin ||
-         data.plugin ||
-         data.plugin_name ||
-         data.name ||
-         "Not specified";
-}
-
-function renderNeural(data) {
-  const recommended = $("recommendedPlugin");
-  const internal = $("neuralInternal");
-  const alternativesArea = $("alternativePlugins");
-  const limitationsArea = $("neuralLimitations");
-
-  recommended.innerHTML = "";
-  internal.innerHTML = "";
-  alternativesArea.innerHTML = "";
-  limitationsArea.innerHTML = "";
-
-  if (!data || typeof data !== "object") {
-    recommended.innerHTML = '<div class="empty">No Neural DSP or NAM data was returned.</div>';
-    return;
-  }
-
-  const pluginName = getPluginName(data);
-  const confidence = text(data.confidence || "UNKNOWN");
-  const amp = text(data.amp_model || "Not specified");
-  const channel = text(data.channel || "Not specified");
-
-  const summary = document.createElement("div");
-  summary.className = "section-card";
-
-  const ampLine = document.createElement("p");
-  ampLine.innerHTML = "<strong>Target amp:</strong> "+escapeHTML(amp);
-
-  const channelLine = document.createElement("p");
-  channelLine.innerHTML = "<strong>Channel:</strong> "+escapeHTML(channel);
-
-  const confidenceLine = document.createElement("p");
-  confidenceLine.className = "muted";
-  confidenceLine.textContent = "Plugin confidence: "+confidence;
-
-  summary.appendChild(ampLine);
-  summary.appendChild(channelLine);
-  summary.appendChild(confidenceLine);
-
-  recommended.appendChild(summary);
-
-  const settings = getRecommendedSettings(data);
-
-  recommended.appendChild(
-    makePluginCard(
-      pluginName,
-      settings,
-      confidence,
-      "Primary plugin recommendation"
-    )
-  );
-
-  const stages = Array.isArray(data.internal_chain)
-    ? data.internal_chain
-    : [];
-
-  if (!stages.length) {
-    internal.innerHTML = '<div class="empty">No internal plugin stages were returned.</div>';
-  } else {
-    const grid = document.createElement("div");
-    grid.className = "gear-grid";
-
-    stages.forEach(stage => {
-      grid.appendChild(makeGearCard({
-        name:stage.name || stage.stage || "Plugin Stage",
-        gear:stage.model || stage.plugin || "Not specified",
-        settings:stage.settings || stage.description || "No settings supplied.",
-        evidence:stage.evidence || "UNKNOWN"
-      }));
-    });
-
-    internal.appendChild(grid);
-  }
-
-  const alternatives = Array.isArray(data.alternatives)
-    ? data.alternatives
-    : [];
-
-  const verifiedAlternatives = [];
-  const unverifiedAlternatives = [];
-
-  alternatives.forEach(item => {
-    const name = typeof item === "object"
-      ? item.plugin || item.name || item.title
-      : item;
-
-    const match = findPlugin(name);
-
-    if (match) {
-      verifiedAlternatives.push({item,name,match});
-    } else if (name) {
-      unverifiedAlternatives.push(text(name));
-    }
-  });
-
-  if (!verifiedAlternatives.length && !unverifiedAlternatives.length) {
-    alternativesArea.innerHTML = '<div class="empty">No alternatives were returned.</div>';
-  } else {
-    if (verifiedAlternatives.length) {
-      const grid = document.createElement("div");
-      grid.className = "plugin-grid";
-
-      verifiedAlternatives.forEach(entry => {
-        const item = entry.item;
-
-        const alternativeSettings = typeof item === "object"
-          ? item.settings || item.recommended_settings || null
-          : null;
-
-        const alternativeConfidence = typeof item === "object"
-          ? item.confidence || item.evidence || "UNKNOWN"
-          : "UNKNOWN";
-
-        grid.appendChild(
-          makePluginCard(
-            entry.name,
-            alternativeSettings,
-            alternativeConfidence,
-            "Catalog-matched alternative plugin"
-          )
-        );
-      });
-
-      alternativesArea.appendChild(grid);
-    }
-
-    if (unverifiedAlternatives.length) {
-      const warning = document.createElement("div");
-      warning.className = "plugin-warning";
-
-      warning.textContent =
-        "Unverified alternative names returned by the research: "+
-        [...new Set(unverifiedAlternatives)].join(", ")+
-        ". These are not displayed as verified Neural DSP products.";
-
-      alternativesArea.appendChild(warning);
-    }
-  }
-
-  const limitations = Array.isArray(data.limitations)
-    ? data.limitations
-    : [];
-
-  const allLimitations = [...limitations];
-
-  if (!findPlugin(pluginName)) {
-    allLimitations.push(
-      "The primary plugin recommendation did not match the current verified product catalog. Its identity should be checked before treating it as an official Neural DSP product."
-    );
-  }
-
-  if (catalogLoadError) {
-    allLimitations.push(
-      "The live backend catalog could not be loaded. The frontend used its local fallback catalog for product matching. Catalog connection detail: "+catalogLoadError
-    );
-  }
-
-  if (!allLimitations.length) {
-    limitationsArea.innerHTML = '<div class="empty">No limitations were returned.</div>';
-  } else {
-    [...new Set(allLimitations.map(text))].forEach(item => {
-      const warning = document.createElement("div");
-      warning.className = "warning";
-      warning.textContent = text(item);
-      limitationsArea.appendChild(warning);
-    });
-  }
-}
-
-function renderSources(results) {
-  const area = $("sourcesList");
-  area.innerHTML = "";
-
-  if (!Array.isArray(results) || !results.length) {
-    area.innerHTML = '<div class="empty">No research sources were returned.</div>';
-    return;
-  }
-
-  results.forEach(source => {
-    const item = document.createElement("div");
-    item.className = "source";
-
-    const url = safeURL(source.url);
-    const title = text(source.title || source.source_id || "Research source");
-
-    item.innerHTML = `
-      <div>
-        <strong>${escapeHTML(source.source_id || "")}</strong>
-        ${url
-          ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(title)}</a>`
-          : escapeHTML(title)}
-      </div>
-      <div class="muted">${escapeHTML(source.snippet || "")}</div>
-      <small>
-        ${escapeHTML(source.domain || "")}
-        ${source.page_status ? " • "+escapeHTML(source.page_status) : ""}
-      </small>
-    `;
-
-    area.appendChild(item);
-  });
-}
-
-function renderWarnings(warnings) {
-  const area = $("warnings");
-  area.innerHTML = "";
-
-  if (!Array.isArray(warnings) || !warnings.length) {
-    area.innerHTML = '<p class="muted">No warnings returned.</p>';
-    return;
-  }
-
-  warnings.forEach(warning => {
-    const box = document.createElement("div");
-    box.className = "warning";
-    box.textContent = text(warning);
-    area.appendChild(box);
-  });
-}
-
-function renderResearch(data) {
-  const report = text(data.analysis);
-  const sections = getReportSections(report);
-
-  $("resultsArea").style.display = "block";
-
-  $("overviewText").textContent =
-    sections[1] || "The report did not include a numbered tone overview section.";
-
-  renderHistoricalGear(data.signal_chain);
-  renderSignalChain(data.signal_chain);
-  renderNeural(data.neural_dsp);
-  renderSources(data.results);
-  renderWarnings(data.warnings);
-
-  const meta = $("researchMeta");
-  meta.style.display = "flex";
-
-  meta.innerHTML = `
-    <span>Version ${escapeHTML(data.version || "Unknown")}</span>
-    <span>${escapeHTML(data.result_count ?? 0)} search results</span>
-    <span>${escapeHTML(data.pages_fetched ?? 0)} pages fetched</span>
-    <span>${escapeHTML(data.model_used || "AI model not specified")}</span>
-    <span>${catalogLoaded ? "Live catalog loaded" : "Local catalog fallback"}</span>
-    <span>${PLUGIN_CATALOG.length} catalog products</span>
-  `;
-
-  activateTab("overview");
-}
-
-function activateTab(name) {
-  document.querySelectorAll(".tab").forEach(button => {
-    button.classList.toggle("active",button.dataset.tab === name);
-  });
-
-  document.querySelectorAll(".tab-content").forEach(section => {
-    section.classList.toggle("active",section.id === "tab-"+name);
-  });
-}
-
-document.querySelectorAll(".tab").forEach(button => {
-  button.addEventListener("click",() => activateTab(button.dataset.tab));
+$("reportTabs").addEventListener("click",e=>{
+ const b=e.target.closest(".tab");if(!b)return;
+ document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));
+ document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id===b.dataset.tab));
 });
-
-$("researchForm").addEventListener("submit",async event => {
-  event.preventDefault();
-
-  const artist = $("artist").value.trim();
-  const album = $("album").value.trim();
-  const song = $("song").value.trim();
-
-  if (!artist || !song) {
-    showStatus("Enter an artist and song.","error");
-    return;
-  }
-
-  const button = $("searchButton");
-  button.disabled = true;
-  button.textContent = "Researching...";
-
-  $("resultsArea").style.display = "none";
-  $("researchMeta").style.display = "none";
-
-  showStatus("Loading product catalog and researching guitar tone...","");
-
-  try {
-    await loadPluginCatalog();
-
-    showStatus("Searching sources and building your guitar-tone report...","");
-
-    const params = new URLSearchParams({artist,song});
-    if (album) params.set("album",album);
-
-    const response = await fetch(
-      `${API}/api/research?${params.toString()}`
-    );
-
-    let data;
-
-    try {
-      data = await response.json();
-    } catch {
-      throw new Error("The backend returned an invalid JSON response.");
-    }
-
-    if (!response.ok || data.ok === false) {
-      throw new Error(data.detail || data.error || "Research request failed.");
-    }
-
-    if (!data.analysis) {
-      throw new Error("The backend returned no analysis.");
-    }
-
-    renderResearch(data);
-    showStatus("Research completed. Your report is ready.","success");
-
-  } catch (error) {
-    showStatus("Research error: "+error.message,"error");
-  } finally {
-    button.disabled = false;
-    button.textContent = "Research Guitar Tone";
-  }
+$("researchForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const artist=$("artist").value.trim(),album=$("album").value.trim(),song=$("song").value.trim();
+ if(!artist&&!album&&!song){status("Enter an artist, album, or song first.","error");return}
+ const btn=$("go");btn.disabled=true;btn.textContent="RESEARCHING...";
+ try{
+  const q=new URLSearchParams();if(artist)q.set("artist",artist);if(album)q.set("album",album);if(song)q.set("song",song);
+  status("Searching sources and analyzing guitar tone...");
+  const r=await fetch(API_BASE+"/api/research?"+q.toString(),{headers:{Accept:"application/json"}});
+  const raw=await r.text();let d;try{d=JSON.parse(raw)}catch{throw new Error("Backend returned an unreadable response.")}
+  if(!r.ok)throw new Error(first(d,["detail","error","message"])||"Research request failed: HTTP "+r.status);
+  if(d.ok===false)throw new Error(d.error||d.detail||"Research engine reported an error.");
+  showReport(d);
+  const count=first(d,["result_count","results_count"]),pages=first(d,["pages_fetched","pages_count"]);
+  status("Research complete."+ (count!==undefined?" "+count+" results.":"")+(pages!==undefined?" "+pages+" pages fetched.":""),"success");
+ }catch(err){console.error(err);status("Research failed: "+err.message,"error")}
+ finally{btn.disabled=false;btn.textContent="HUNT TONE ▶"}
 });
-
-function showStatus(message,type) {
-  const area = $("status");
-  area.style.display = "block";
-  area.className = "status "+(type || "");
-  area.textContent = message;
+async function initialize(){
+ try{const r=await fetch(API_BASE+"/",{headers:{Accept:"application/json"}});status(r.ok?"Backend connected. Ready to hunt tone.":"Interface ready. Backend may still be starting.",r.ok?"success":"")}
+ catch{status("Interface ready. Backend connection will be checked when you search.")}
+ try{const r=await fetch(API_BASE+"/api/catalog",{headers:{Accept:"application/json"}});if(r.ok)catalogData=await r.json()}catch(err){console.info("Catalog unavailable; research remains available.",err)}
 }
-
-loadPluginCatalog();
-
+initialize();
 </script>
-
 </body>
 </html>
