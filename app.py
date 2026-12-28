@@ -541,6 +541,93 @@ class PageTextParser(HTMLParser):
 
 
 # ============================================================
+# FIXED FULL WEBPAGE FETCH FUNCTION
+# ============================================================
+
+def fetch_page_text(url):
+    """
+    Safely downloads and extracts readable text from a source page.
+
+    Returns:
+        (page_data, None) on success
+        (None, error_message) on failure
+    """
+
+    try:
+        if not url:
+            return None, "Missing source URL"
+
+        if not is_valid_source_url(url):
+            return None, "Source URL failed safety validation"
+
+        raw = safe_download(
+            url,
+            max_bytes=1_500_000,
+            accept=(
+                "text/html,application/xhtml+xml,"
+                "application/xml;q=0.9,*/*;q=0.8"
+            ),
+            expected_type=(
+                "text/html|application/xhtml+xml"
+            ),
+        )
+
+        if not raw:
+            return None, "Source page returned empty content"
+
+        html = raw.decode(
+            "utf-8",
+            errors="replace",
+        )
+
+        parser = PageTextParser()
+
+        try:
+            parser.feed(html)
+            parser.close()
+
+        except Exception as error:
+            return None, (
+                "HTML parsing failed: "
+                + str(error)[:200]
+            )
+
+        page_title, page_text = parser.get_text()
+
+        if not page_text:
+            return None, "No readable page text was extracted"
+
+        page_text = clean_text(
+            page_text,
+            100_000,
+        )
+
+        page_text = page_text[:MAX_PAGE_TEXT]
+
+        return {
+            "page_title": page_title,
+            "page_text": page_text,
+            "source_url": url,
+            "extraction_status": "success",
+        }, None
+
+    except urllib.error.HTTPError as error:
+        return None, f"HTTP {error.code}: {error.reason}"
+
+    except urllib.error.URLError as error:
+        return None, (
+            "Source could not be reached: "
+            + str(error.reason)[:200]
+        )
+
+    except Exception as error:
+        return None, (
+            "Page extraction error: "
+            + str(error)[:200]
+        )
+
+
+# ============================================================
 # IMPROVED NEURAL DSP HTML PARSER
 # ============================================================
 
@@ -737,8 +824,6 @@ def neural_product_aliases(name, slug):
             "Archetype Petrucci",
         ])
 
-    # Add a legacy alias only when the same product name
-    # ends in X. Do not create unrelated products.
     if normalized.endswith(" x"):
         aliases.append(
             re.sub(
@@ -755,11 +840,6 @@ def neural_product_aliases(name, slug):
 
 
 def extract_neural_structured_names(parser, slug):
-    """
-    Look for structured product names associated with a
-    Neural DSP product URL. This is supplemental evidence.
-    """
-
     names = []
 
     for raw in parser.structured_data:
@@ -1011,15 +1091,11 @@ def parse_amplitube_pdf(pdf_bytes):
                 ):
                     continue
 
-                # Do not deduplicate here.
-                # Repeated names can be legitimate catalog rows.
                 items[current_category].append({
                     "name": candidate,
                     "page": page_number,
                 })
 
-    # Clean exact extraction artifacts while retaining
-    # repeated names as separate inventory occurrences.
     cleaned_items = {}
 
     for category, entries in items.items():
