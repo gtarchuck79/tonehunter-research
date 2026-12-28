@@ -1,4 +1,3 @@
-
 import os
 import io
 import json
@@ -24,7 +23,7 @@ from pypdf import PdfReader
 # APPLICATION
 # ============================================================
 
-VERSION = "0.15"
+VERSION = "0.16"
 
 app = FastAPI(title="ToneHunter AI", version=VERSION)
 
@@ -83,7 +82,11 @@ NOLLY_X_PRODUCT = {
     "product_url": "https://neuraldsp.com/plugins/archetype-nolly",
     "source_url": NEURAL_CATALOG_URL,
     "image_url": None,
-    "catalog_status": "Official product page verified",
+    "catalog_status": (
+        "Verified fallback product; live catalog listing may be unavailable"
+    ),
+    "catalog_status_code": "verified_fallback",
+    "name_source": "known_product_fallback",
     "preferred_for_legacy_alias": True,
     "version_note": (
         "Current Nolly X product is preferred when matching "
@@ -119,18 +122,29 @@ RELEVANCE_TERMS = {
 }
 
 CATALOG_CACHE_SECONDS = 6 * 60 * 60
+
 _catalog_lock = threading.Lock()
+
 _research_semaphore = threading.BoundedSemaphore(
     MAX_CONCURRENT_RESEARCH
 )
 
 _catalog_cache = {
-    "amplitube": {"loaded_at": 0, "data": None, "error": None},
-    "neural": {"loaded_at": 0, "data": None, "error": None},
+    "amplitube": {
+        "loaded_at": 0,
+        "data": None,
+        "error": None,
+    },
+    "neural": {
+        "loaded_at": 0,
+        "data": None,
+        "error": None,
+    },
 }
 
 _rate_lock = threading.Lock()
 _rate_data = {}
+
 RATE_WINDOW_SECONDS = 60
 RATE_MAX_REQUESTS = 8
 
@@ -170,15 +184,18 @@ def health():
 
 def check_rate_limit(request):
     """Basic per-IP in-memory request limit."""
+
     client_ip = (
         request.client.host
         if request.client
         else "unknown"
     )
+
     now = time.time()
 
     with _rate_lock:
         history = _rate_data.get(client_ip, [])
+
         history = [
             stamp for stamp in history
             if now - stamp < RATE_WINDOW_SECONDS
@@ -187,19 +204,22 @@ def check_rate_limit(request):
         if len(history) >= RATE_MAX_REQUESTS:
             raise HTTPException(
                 status_code=429,
-                detail="Too many research requests. Please wait a minute."
+                detail=(
+                    "Too many research requests. "
+                    "Please wait a minute."
+                ),
             )
 
         history.append(now)
         _rate_data[client_ip] = history
 
-        # Prevent stale IP entries from accumulating indefinitely.
         if len(_rate_data) > 2000:
             for ip in list(_rate_data):
                 _rate_data[ip] = [
                     stamp for stamp in _rate_data[ip]
                     if now - stamp < RATE_WINDOW_SECONDS
                 ]
+
                 if not _rate_data[ip]:
                     del _rate_data[ip]
 
@@ -212,7 +232,23 @@ def clean_text(value, limit=600):
     value = unescape(str(value or ""))
     value = re.sub(r"<[^>]+>", " ", value)
     value = re.sub(r"\s+", " ", value)
+
     return value.strip()[:limit]
+
+
+def normalize_product_name(value):
+    value = clean_text(value, 300).lower()
+    value = value.replace("&", " and ")
+    value = value.replace("™", "")
+    value = value.replace("®", "")
+
+    value = re.sub(
+        r"[^a-z0-9]+",
+        " ",
+        value,
+    )
+
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def get_domain(url):
@@ -226,6 +262,7 @@ def get_domain(url):
 
 def is_blocked_domain(domain):
     domain = domain.lower().removeprefix("www.")
+
     return any(
         domain == blocked or domain.endswith("." + blocked)
         for blocked in BLOCKED_DOMAINS
@@ -274,7 +311,6 @@ def is_valid_source_url(url):
         if parsed.username or parsed.password:
             return False
 
-        # Only standard web ports are permitted.
         if parsed.port and parsed.port not in (80, 443):
             return False
 
@@ -284,7 +320,10 @@ def is_valid_source_url(url):
             return False
 
         blocked_paths = (
-            "/aclk", "/pagead/", "/ads/", "/adclick",
+            "/aclk",
+            "/pagead/",
+            "/ads/",
+            "/adclick",
         )
 
         if any(
@@ -308,7 +347,13 @@ def is_valid_source_url(url):
 class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(
-        self, request, response, code, message, headers, newurl
+        self,
+        request,
+        response,
+        code,
+        message,
+        headers,
+        newurl,
     ):
         destination = urljoin(request.full_url, newurl)
 
@@ -317,7 +362,9 @@ class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
                 "Redirect blocked by URL safety check."
             )
 
-        if not is_public_host(urlparse(destination).hostname):
+        if not is_public_host(
+            urlparse(destination).hostname
+        ):
             raise urllib.error.URLError(
                 "Redirect to a non-public host was blocked."
             )
@@ -346,7 +393,9 @@ def safe_download(
     if not is_public_host(hostname):
         raise ValueError("Non-public destination blocked")
 
-    opener = urllib.request.build_opener(SafeRedirectHandler())
+    opener = urllib.request.build_opener(
+        SafeRedirectHandler()
+    )
 
     request = urllib.request.Request(
         url,
@@ -361,15 +410,22 @@ def safe_download(
         method="GET",
     )
 
-    with opener.open(request, timeout=PAGE_TIMEOUT) as response:
+    with opener.open(
+        request,
+        timeout=PAGE_TIMEOUT,
+    ) as response:
+
         content_type = response.headers.get(
-            "Content-Type", ""
+            "Content-Type",
+            "",
         ).lower()
 
         if expected_type:
             allowed = expected_type.split("|")
+
             if content_type and not any(
-                item in content_type for item in allowed
+                item in content_type
+                for item in allowed
             ):
                 raise ValueError(
                     f"Unexpected content type: {content_type[:100]}"
@@ -401,10 +457,9 @@ class PageTextParser(HTMLParser):
         "div", "article", "section", "br", "tr",
     }
 
-    VOID_TAGS = {"br", "hr", "img", "input", "meta", "link"}
-
     def __init__(self):
         super().__init__(convert_charrefs=True)
+
         self.skip_depth = 0
         self.current_block = []
         self.blocks = []
@@ -458,7 +513,10 @@ class PageTextParser(HTMLParser):
 
     def finish_block(self):
         if self.current_block:
-            text = clean_text(" ".join(self.current_block), 5000)
+            text = clean_text(
+                " ".join(self.current_block),
+                5000,
+            )
 
             if len(text) > 25:
                 self.blocks.append(text)
@@ -468,7 +526,11 @@ class PageTextParser(HTMLParser):
     def get_text(self):
         self.finish_block()
 
-        title = clean_text(" ".join(self.title_parts), 300)
+        title = clean_text(
+            " ".join(self.title_parts),
+            300,
+        )
+
         paragraphs = []
 
         for block in self.blocks:
@@ -478,50 +540,139 @@ class PageTextParser(HTMLParser):
         return title, "\n".join(paragraphs)
 
 
+# ============================================================
+# IMPROVED NEURAL DSP HTML PARSER
+# ============================================================
+
 class NeuralCatalogParser(HTMLParser):
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
+
         self.links = []
-        self._href = None
-        self._anchor_text = []
+        self.headings = []
         self.meta = {}
 
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
+        self._href = None
+        self._anchor_text = []
 
-        if tag.lower() == "a":
-            href = attrs.get("href", "")
+        self._heading_tag = None
+        self._heading_text = []
+
+        self._script_type = None
+        self._script_parts = []
+        self.structured_data = []
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        attributes = dict(attrs)
+
+        if tag == "a":
+            href = attributes.get("href", "")
 
             if href:
                 self._href = href
                 self._anchor_text = []
 
-        if tag.lower() == "meta":
-            key = attrs.get("property") or attrs.get("name")
-            value = attrs.get("content")
+        if re.fullmatch(r"h[1-6]", tag):
+            self._heading_tag = tag
+            self._heading_text = []
+
+        if tag == "meta":
+            key = (
+                attributes.get("property")
+                or attributes.get("name")
+                or attributes.get("itemprop")
+            )
+
+            value = attributes.get("content")
 
             if key and value:
-                self.meta[key.lower()] = value
+                self.meta[key.lower()] = clean_text(
+                    value,
+                    500,
+                )
+
+        if tag == "script":
+            script_type = attributes.get(
+                "type",
+                "",
+            ).lower()
+
+            self._script_type = script_type
+            self._script_parts = []
 
     def handle_data(self, data):
+        text = clean_text(data, 1000)
+
+        if not text:
+            return
+
         if self._href is not None:
-            text = clean_text(data, 200)
-            if text:
-                self._anchor_text.append(text)
+            self._anchor_text.append(text)
+
+        if self._heading_tag is not None:
+            self._heading_text.append(text)
+
+        if self._script_type:
+            self._script_parts.append(data)
 
     def handle_endtag(self, tag):
-        if tag.lower() == "a" and self._href is not None:
+        tag = tag.lower()
+
+        if tag == "a" and self._href is not None:
             self.links.append({
                 "href": self._href,
-                "text": clean_text(" ".join(self._anchor_text), 200),
+                "text": clean_text(
+                    " ".join(self._anchor_text),
+                    300,
+                ),
             })
+
             self._href = None
             self._anchor_text = []
 
+        if (
+            re.fullmatch(r"h[1-6]", tag)
+            and self._heading_tag == tag
+        ):
+            heading = clean_text(
+                " ".join(self._heading_text),
+                300,
+            )
+
+            if heading:
+                self.headings.append({
+                    "tag": tag,
+                    "text": heading,
+                })
+
+            self._heading_tag = None
+            self._heading_text = []
+
+        if tag == "script" and self._script_type:
+            script_text = "".join(self._script_parts).strip()
+
+            if (
+                "ld+json" in self._script_type
+                or "__next" in script_text[:100]
+                or "application/json" in self._script_type
+            ):
+                if script_text:
+                    self.structured_data.append(
+                        script_text[:500_000]
+                    )
+
+            self._script_type = None
+            self._script_parts = []
+
 
 def slug_to_title(slug):
-    words = slug.replace("-", " ").replace("_", " ").split()
+    words = (
+        slug.replace("-", " ")
+        .replace("_", " ")
+        .split()
+    )
 
     special = {
         "dsp": "DSP",
@@ -531,54 +682,210 @@ def slug_to_title(slug):
         "iic": "IIC",
         "x": "X",
         "usa": "USA",
+        "mk": "MK",
     }
 
     title = " ".join(words).title()
 
     for old, new in special.items():
         title = re.sub(
-            re.escape(old),
+            r"\b" + re.escape(old) + r"\b",
             new,
             title,
             flags=re.IGNORECASE,
         )
 
-    return title.replace("Archetype ", "Archetype: ")
+    return title.replace(
+        "Archetype ",
+        "Archetype: ",
+    )
 
 
-def fetch_page_text(url):
-    if not is_valid_source_url(url):
-        return None, "Blocked URL"
+def neural_product_aliases(name, slug):
+    aliases = [
+        name,
+        slug.replace("-", " "),
+    ]
 
-    try:
-        raw = safe_download(
-            url,
-            max_bytes=MAX_DOWNLOAD_SIZE,
-            accept="text/html,application/xhtml+xml",
-            expected_type="text/html|application/xhtml+xml",
+    normalized = normalize_product_name(name)
+
+    if "nolly" in normalized:
+        aliases.extend([
+            "Archetype Nolly",
+            "Nolly",
+            "Archetype: Nolly",
+            "Archetype Nolly X",
+            "Archetype: Nolly X",
+            "Original Nolly",
+        ])
+
+    if "gojira" in normalized:
+        aliases.extend([
+            "Gojira",
+            "Archetype Gojira",
+        ])
+
+    if "plini" in normalized:
+        aliases.extend([
+            "Plini",
+            "Archetype Plini",
+        ])
+
+    if "petrucci" in normalized:
+        aliases.extend([
+            "Petrucci",
+            "Archetype Petrucci",
+        ])
+
+    # Add a legacy alias only when the same product name
+    # ends in X. Do not create unrelated products.
+    if normalized.endswith(" x"):
+        aliases.append(
+            re.sub(
+                r"\s+x$",
+                "",
+                name,
+                flags=re.IGNORECASE,
+            )
         )
 
-        html = raw.decode("utf-8", errors="replace")
-        parser = PageTextParser()
-        parser.feed(html)
+    return list(dict.fromkeys(
+        alias for alias in aliases if alias
+    ))
 
-        page_title, page_text = parser.get_text()
-        page_text = clean_text(page_text, MAX_PAGE_TEXT)
 
-        if len(page_text) < 100:
-            return None, "Not enough readable page text"
+def extract_neural_structured_names(parser, slug):
+    """
+    Look for structured product names associated with a
+    Neural DSP product URL. This is supplemental evidence.
+    """
 
-        return {
-            "page_title": page_title,
-            "page_text": page_text,
-        }, None
+    names = []
 
-    except urllib.error.HTTPError as error:
-        return None, f"HTTP {error.code}"
-    except urllib.error.URLError:
-        return None, "Page could not be reached"
-    except Exception as error:
-        return None, f"Page extraction failed: {str(error)[:120]}"
+    for raw in parser.structured_data:
+        try:
+            data = json.loads(raw)
+        except Exception:
+            continue
+
+        stack = [data]
+        inspected = 0
+
+        while stack and inspected < 5000:
+            current = stack.pop()
+            inspected += 1
+
+            if isinstance(current, dict):
+                current_url = str(
+                    current.get("url")
+                    or current.get("@id")
+                    or ""
+                ).lower()
+
+                current_name = current.get("name")
+
+                if (
+                    current_name
+                    and isinstance(current_name, str)
+                    and slug in current_url
+                ):
+                    names.append(
+                        clean_text(current_name, 200)
+                    )
+
+                for value in current.values():
+                    if isinstance(value, (dict, list)):
+                        stack.append(value)
+
+            elif isinstance(current, list):
+                for value in current:
+                    if isinstance(value, (dict, list)):
+                        stack.append(value)
+
+    return list(dict.fromkeys(names))
+
+
+def score_heading_for_slug(heading, slug):
+    heading_norm = normalize_product_name(heading)
+    slug_norm = normalize_product_name(
+        slug.replace("-", " ")
+    )
+
+    if not heading_norm or not slug_norm:
+        return 0
+
+    if heading_norm == slug_norm:
+        return 100
+
+    slug_words = set(slug_norm.split())
+    heading_words = set(heading_norm.split())
+
+    overlap = len(slug_words.intersection(heading_words))
+
+    if not slug_words:
+        return 0
+
+    return int(
+        100 * overlap / len(slug_words)
+    )
+
+
+def find_neural_product_name(parser, slug, link_text):
+    structured_names = extract_neural_structured_names(
+        parser,
+        slug,
+    )
+
+    if structured_names:
+        return structured_names[0], "structured_data"
+
+    heading_candidates = []
+
+    for heading in parser.headings:
+        score = score_heading_for_slug(
+            heading["text"],
+            slug,
+        )
+
+        if score >= 50:
+            heading_candidates.append(
+                (score, heading["text"])
+            )
+
+    if heading_candidates:
+        heading_candidates.sort(
+            key=lambda item: item[0],
+            reverse=True,
+        )
+
+        return (
+            heading_candidates[0][1],
+            "page_heading",
+        )
+
+    link_text = clean_text(link_text, 200)
+
+    generic_names = {
+        "learn more",
+        "buy now",
+        "free trial",
+        "details",
+        "view product",
+        "view more",
+        "explore",
+        "discover",
+        "read more",
+    }
+
+    if (
+        link_text
+        and normalize_product_name(link_text)
+        not in generic_names
+        and len(link_text) > 3
+    ):
+        return link_text, "catalog_link_text"
+
+    return slug_to_title(slug), "slug_inferred"
 
 
 # ============================================================
@@ -593,13 +900,11 @@ def parse_amplitube_pdf(pdf_bytes):
         for category in AMPLITUBE_ADVERTISED_COUNTS
     }
 
-    seen = {
-        category: set()
-        for category in AMPLITUBE_ADVERTISED_COUNTS
-    }
-
     current_category = None
-    category_names = set(AMPLITUBE_ADVERTISED_COUNTS)
+
+    category_names = set(
+        AMPLITUBE_ADVERTISED_COUNTS
+    )
 
     ignored_prefixes = (
         "gear included",
@@ -610,20 +915,34 @@ def parse_amplitube_pdf(pdf_bytes):
     )
 
     ignored_names = {
-        "total", "number of models", "gear category",
-        "column 1", "column 2", "column 3",
+        "total",
+        "number of models",
+        "gear category",
+        "column 1",
+        "column 2",
+        "column 3",
     }
 
-    for page in reader.pages:
+    for page_number, page in enumerate(
+        reader.pages,
+        start=1,
+    ):
         page_text = page.extract_text() or ""
 
         for raw_line in page_text.splitlines():
-            line = clean_text(raw_line, 500).strip(" |•\t\r\n")
+            line = clean_text(
+                raw_line,
+                500,
+            ).strip(" |•\t\r\n")
 
             if not line:
                 continue
 
-            upper = re.sub(r"\s+", " ", line.upper()).strip()
+            upper = re.sub(
+                r"\s+",
+                " ",
+                line.upper(),
+            ).strip()
 
             category_match = re.fullmatch(
                 r"(STOMP|AMP|CAB|SPEAKER|MIC|RACK|ROOM)(?:\s+\d+)?",
@@ -634,20 +953,25 @@ def parse_amplitube_pdf(pdf_bytes):
                 current_category = category_match.group(1)
                 continue
 
-            # Important: process either split cells OR the whole line.
-            # Do not add both, which caused duplicate PDF entries.
             if "|" in raw_line:
                 candidates = [
                     clean_text(cell, 250).strip(" |•")
                     for cell in raw_line.split("|")
                 ]
-                candidates = [x for x in candidates if x]
+
+                candidates = [
+                    item for item in candidates
+                    if item
+                ]
+
             else:
                 candidates = [line]
 
             if candidates:
                 first_upper = re.sub(
-                    r"\s+", " ", candidates[0].upper()
+                    r"\s+",
+                    " ",
+                    candidates[0].upper(),
                 ).strip()
 
                 if first_upper in category_names:
@@ -655,7 +979,10 @@ def parse_amplitube_pdf(pdf_bytes):
                     candidates = candidates[1:]
 
             for candidate in candidates:
-                candidate = clean_text(candidate, 200).strip(" |•")
+                candidate = clean_text(
+                    candidate,
+                    200,
+                ).strip(" |•")
 
                 if not candidate:
                     continue
@@ -664,30 +991,45 @@ def parse_amplitube_pdf(pdf_bytes):
                     current_category = candidate.upper()
                     continue
 
-                if not current_category or candidate.isdigit():
+                if (
+                    not current_category
+                    or candidate.isdigit()
+                ):
                     continue
 
-                if candidate.lower().startswith(ignored_prefixes):
+                if candidate.lower().startswith(
+                    ignored_prefixes
+                ):
                     continue
 
                 if candidate.lower() in ignored_names:
                     continue
 
-                if len(candidate) <= 1 or candidate.startswith("#"):
+                if (
+                    len(candidate) <= 1
+                    or candidate.startswith("#")
+                ):
                     continue
 
-                key = candidate.casefold()
+                # Do not deduplicate here.
+                # Repeated names can be legitimate catalog rows.
+                items[current_category].append({
+                    "name": candidate,
+                    "page": page_number,
+                })
 
-                if key not in seen[current_category]:
-                    seen[current_category].add(key)
-                    items[current_category].append(candidate)
+    # Clean exact extraction artifacts while retaining
+    # repeated names as separate inventory occurrences.
+    cleaned_items = {}
 
-    for category, names in items.items():
-        cleaned = []
-        cleaned_seen = set()
+    for category, entries in items.items():
+        cleaned_items[category] = []
 
-        for name in names:
-            name = clean_text(name, 200).strip(" |•")
+        for entry in entries:
+            name = clean_text(
+                entry["name"],
+                200,
+            ).strip(" |•")
 
             if not name or name.isdigit():
                 continue
@@ -695,22 +1037,18 @@ def parse_amplitube_pdf(pdf_bytes):
             if name.upper() == category:
                 continue
 
-            key = name.casefold()
-
-            if key not in cleaned_seen:
-                cleaned_seen.add(key)
-                cleaned.append(name)
-
-        items[category] = cleaned
+            cleaned_items[category].append({
+                "name": name,
+                "page": entry["page"],
+            })
 
     extracted_counts = {
-        category: len(names)
-        for category, names in items.items()
+        category: len(entries)
+        for category, entries in cleaned_items.items()
     }
 
-    extracted_total = sum(extracted_counts.values())
-    counts_match = (
-        extracted_counts == AMPLITUBE_ADVERTISED_COUNTS
+    extracted_total = sum(
+        extracted_counts.values()
     )
 
     category_labels = {
@@ -724,9 +1062,19 @@ def parse_amplitube_pdf(pdf_bytes):
     }
 
     records = []
+    duplicate_diagnostics = {}
 
-    for category, names in items.items():
-        for name in names:
+    for category, entries in cleaned_items.items():
+        occurrences = {}
+
+        for entry in entries:
+            name = entry["name"]
+            key = normalize_product_name(name)
+
+            occurrences[key] = (
+                occurrences.get(key, 0) + 1
+            )
+
             records.append({
                 "name": name,
                 "category": category,
@@ -734,7 +1082,39 @@ def parse_amplitube_pdf(pdf_bytes):
                 "edition": "AmpliTube 5 MAX",
                 "inventory_document": "AmpliTube 5 MAX v2",
                 "source_url": AMPLITUBE_PDF_URL,
+                "pdf_page": entry["page"],
+                "occurrence": occurrences[key],
             })
+
+        duplicates = {
+            key: count
+            for key, count in occurrences.items()
+            if count > 1
+        }
+
+        if duplicates:
+            duplicate_diagnostics[category] = duplicates
+
+    category_discrepancies = {}
+
+    for category, official_count in (
+        AMPLITUBE_ADVERTISED_COUNTS.items()
+    ):
+        extracted = extracted_counts.get(
+            category,
+            0,
+        )
+
+        if extracted != official_count:
+            category_discrepancies[category] = {
+                "official": official_count,
+                "extracted": extracted,
+                "difference": extracted - official_count,
+            }
+
+    counts_match = (
+        extracted_counts == AMPLITUBE_ADVERTISED_COUNTS
+    )
 
     return {
         "edition": "AmpliTube 5 MAX",
@@ -744,15 +1124,20 @@ def parse_amplitube_pdf(pdf_bytes):
         "source_url": AMPLITUBE_PDF_URL,
         "product_url": AMPLITUBE_PRODUCT_URL,
         "official_advertised_total": AMPLITUBE_EXPECTED_TOTAL,
-        "official_category_counts": AMPLITUBE_ADVERTISED_COUNTS,
+        "official_category_counts": dict(
+            AMPLITUBE_ADVERTISED_COUNTS
+        ),
         "extracted_total": extracted_total,
         "extracted_category_counts": extracted_counts,
         "complete_match": counts_match,
+        "category_discrepancies": category_discrepancies,
+        "duplicate_entries": duplicate_diagnostics,
+        "refreshed_at_unix": int(time.time()),
         "status": (
             "Complete: extracted names match official category counts"
             if counts_match else
-            "Partial extraction: official totals are known, but extracted "
-            "names did not match every published category count"
+            "Partial extraction: extracted counts differ from "
+            "one or more official category counts"
         ),
         "items": records,
     }
@@ -784,7 +1169,9 @@ def load_amplitube_catalog(force=False):
                 AMPLITUBE_PDF_URL,
                 max_bytes=8_000_000,
                 accept="application/pdf,*/*",
-                expected_type="application/pdf|application/octet-stream",
+                expected_type=(
+                    "application/pdf|application/octet-stream"
+                ),
             )
 
             data = parse_amplitube_pdf(pdf_bytes)
@@ -807,11 +1194,18 @@ def load_amplitube_catalog(force=False):
                 "source_url": AMPLITUBE_PDF_URL,
                 "product_url": AMPLITUBE_PRODUCT_URL,
                 "official_advertised_total": AMPLITUBE_EXPECTED_TOTAL,
-                "official_category_counts": AMPLITUBE_ADVERTISED_COUNTS,
+                "official_category_counts": dict(
+                    AMPLITUBE_ADVERTISED_COUNTS
+                ),
                 "extracted_total": 0,
                 "extracted_category_counts": {},
+                "category_discrepancies": {},
+                "duplicate_entries": {},
                 "complete_match": False,
-                "status": "Inventory download or parsing unavailable",
+                "refreshed_at_unix": int(time.time()),
+                "status": (
+                    "Inventory download or parsing unavailable"
+                ),
                 "error": str(error)[:250],
                 "items": [],
             }
@@ -829,49 +1223,54 @@ def load_amplitube_catalog(force=False):
 # NEURAL DSP CATALOG
 # ============================================================
 
-def neural_product_aliases(name, slug):
-    aliases = [name, slug.replace("-", " ")]
-    normalized = re.sub(r"\s+", " ", name.lower()).strip()
-
-    if "nolly" in normalized:
-        aliases.extend([
-            "Archetype Nolly",
-            "Nolly",
-            "Archetype: Nolly",
-            "Archetype Nolly X",
-            "Archetype: Nolly X",
-            "Original Nolly",
-        ])
-
-    if "gojira" in normalized:
-        aliases.extend(["Gojira", "Archetype Gojira"])
-
-    if "plini" in normalized:
-        aliases.extend(["Plini", "Archetype Plini"])
-
-    if "petrucci" in normalized:
-        aliases.extend(["Petrucci", "Archetype Petrucci"])
-
-    return list(dict.fromkeys(
-        alias for alias in aliases if alias
-    ))
-
-
-def merge_nolly_x_product(products):
+def merge_nolly_x_product(products, live_found=False):
     merged = []
     found = False
 
     for product in products:
         if product.get("slug") == "archetype-nolly":
             if not found:
-                merged.append(dict(NOLLY_X_PRODUCT))
+                live_product = dict(product)
+
+                live_product["name"] = (
+                    product.get("name")
+                    or NOLLY_X_PRODUCT["name"]
+                )
+
+                live_product["aliases"] = list(
+                    dict.fromkeys(
+                        live_product.get("aliases", [])
+                        + NOLLY_X_PRODUCT["aliases"]
+                    )
+                )
+
+                live_product["catalog_status"] = (
+                    "Listed on official Neural DSP catalog"
+                )
+
+                live_product["catalog_status_code"] = (
+                    "live_catalog_listing"
+                )
+
+                merged.append(live_product)
                 found = True
+
             continue
 
         merged.append(product)
 
     if not found:
-        merged.append(dict(NOLLY_X_PRODUCT))
+        fallback = dict(NOLLY_X_PRODUCT)
+
+        fallback["catalog_status"] = (
+            "Verified fallback product; live catalog listing unavailable"
+        )
+
+        fallback["catalog_status_code"] = (
+            "verified_fallback"
+        )
+
+        merged.append(fallback)
 
     return merged
 
@@ -905,18 +1304,30 @@ def load_neural_catalog(force=False):
                 NEURAL_CATALOG_URL,
                 max_bytes=2_000_000,
                 accept="text/html,application/xhtml+xml",
-                expected_type="text/html|application/xhtml+xml",
+                expected_type=(
+                    "text/html|application/xhtml+xml"
+                ),
             )
 
-            html = raw.decode("utf-8", errors="replace")
+            html = raw.decode(
+                "utf-8",
+                errors="replace",
+            )
+
             parser = NeuralCatalogParser()
             parser.feed(html)
 
+            product_links = {}
             seen = set()
 
             for link in parser.links:
                 href = link.get("href", "")
-                absolute = urljoin(NEURAL_PRODUCT_ROOT, href)
+
+                absolute = urljoin(
+                    NEURAL_PRODUCT_ROOT,
+                    href,
+                )
+
                 parsed = urlparse(absolute)
 
                 if parsed.hostname not in {
@@ -928,57 +1339,110 @@ def load_neural_catalog(force=False):
                 match = re.match(
                     r"^/plugins/([a-z0-9-]+)/?$",
                     parsed.path,
+                    flags=re.IGNORECASE,
                 )
 
                 if not match:
                     continue
 
-                slug = match.group(1)
+                slug = match.group(1).lower()
 
                 if slug in seen:
                     continue
 
                 seen.add(slug)
 
-                name = link.get("text") or slug_to_title(slug)
-                name = clean_text(name, 160)
+                product_links[slug] = link.get(
+                    "text",
+                    "",
+                )
 
-                if name.lower() in {
-                    "learn more", "buy now", "free trial", "details",
-                }:
-                    name = slug_to_title(slug)
+            for slug, link_text in product_links.items():
+                name, name_source = find_neural_product_name(
+                    parser,
+                    slug,
+                    link_text,
+                )
 
                 product_url = (
                     f"{NEURAL_PRODUCT_ROOT}/plugins/{slug}"
                 )
 
+                if name_source == "slug_inferred":
+                    catalog_status = (
+                        "Product URL found; product name inferred from slug"
+                    )
+
+                    status_code = "slug_inferred"
+
+                else:
+                    catalog_status = (
+                        "Listed on official Neural DSP catalog"
+                    )
+
+                    status_code = "live_catalog_listing"
+
                 products.append({
                     "name": name,
                     "slug": slug,
-                    "aliases": neural_product_aliases(name, slug),
+                    "aliases": neural_product_aliases(
+                        name,
+                        slug,
+                    ),
                     "product_url": product_url,
                     "source_url": NEURAL_CATALOG_URL,
                     "image_url": None,
-                    "catalog_status": (
-                        "Listed on official Neural DSP catalog"
-                    ),
+                    "catalog_status": catalog_status,
+                    "catalog_status_code": status_code,
+                    "name_source": name_source,
                 })
 
         except Exception as error:
             scrape_error = str(error)[:250]
 
-        products = merge_nolly_x_product(products)
+        live_nolly_found = any(
+            product.get("slug") == "archetype-nolly"
+            and product.get("catalog_status_code")
+            == "live_catalog_listing"
+            for product in products
+        )
+
+        products = merge_nolly_x_product(
+            products,
+            live_found=live_nolly_found,
+        )
+
+        live_count = sum(
+            1 for product in products
+            if product.get("catalog_status_code")
+            == "live_catalog_listing"
+        )
+
+        inferred_count = sum(
+            1 for product in products
+            if product.get("catalog_status_code")
+            == "slug_inferred"
+        )
+
+        fallback_count = sum(
+            1 for product in products
+            if product.get("catalog_status_code")
+            == "verified_fallback"
+        )
 
         data = {
             "source_url": NEURAL_CATALOG_URL,
             "refreshed_at_unix": int(time.time()),
             "product_count": len(products),
+            "live_catalog_count": live_count,
+            "slug_inferred_count": inferred_count,
+            "fallback_count": fallback_count,
             "products": products,
             "alias_rules": NEURAL_ALIASES,
             "status": (
-                "Official catalog scraped; Nolly X fallback included"
+                "Official catalog scraped; fallback product included"
                 if not scrape_error else
-                "Catalog scrape unavailable; verified Nolly X fallback included"
+                "Catalog scrape unavailable; fallback product included"
             ),
         }
 
@@ -995,8 +1459,13 @@ def load_neural_catalog(force=False):
 
 
 def get_catalog_bundle(force=False):
-    amplitube = load_amplitube_catalog(force=force)
-    neural = load_neural_catalog(force=force)
+    amplitube = load_amplitube_catalog(
+        force=force
+    )
+
+    neural = load_neural_catalog(
+        force=force
+    )
 
     return {
         "ok": True,
@@ -1012,25 +1481,38 @@ def get_catalog_bundle(force=False):
     }
 
 
+# ============================================================
+# CATALOG SEARCH
+# ============================================================
+
 def search_catalog_items(query, catalog):
-    query = clean_text(query, 200).lower()
+    query = clean_text(
+        query,
+        200,
+    ).lower()
 
     if not query:
         return []
 
     matches = []
+
     terms = [
-        term for term in re.findall(r"[\w'-]+", query)
+        term for term in re.findall(
+            r"[\w'-]+",
+            query,
+        )
         if len(term) > 1
     ]
 
     for item in catalog.get("items", []):
         name = item.get("name", "")
         category = item.get("category_label", "")
+
         combined = f"{name} {category}".lower()
 
         if query in combined or (
-            terms and all(term in combined for term in terms)
+            terms
+            and all(term in combined for term in terms)
         ):
             matches.append(item)
 
@@ -1044,11 +1526,22 @@ def catalog():
 
 @app.get("/api/catalog/search")
 def catalog_search(
-    q: str = Query(..., min_length=1, max_length=200),
-    category: str = Query("", max_length=30),
+    q: str = Query(
+        ...,
+        min_length=1,
+        max_length=200,
+    ),
+    category: str = Query(
+        "",
+        max_length=30,
+    ),
 ):
     bundle = get_catalog_bundle()
-    query = clean_text(q, 200).lower()
+
+    query = clean_text(
+        q,
+        200,
+    ).lower()
 
     amplitube_items = search_catalog_items(
         query,
@@ -1059,25 +1552,43 @@ def catalog_search(
         amplitube_items = [
             item for item in amplitube_items
             if (
-                item.get("category", "").lower() == category.lower()
-                or item.get("category_label", "").lower() == category.lower()
+                item.get("category", "").lower()
+                == category.lower()
+                or item.get("category_label", "").lower()
+                == category.lower()
             )
         ]
 
     neural_matches = []
 
-    for product in bundle["neural_dsp"].get("products", []):
+    for product in bundle["neural_dsp"].get(
+        "products",
+        [],
+    ):
         searchable = " ".join(
-            [product.get("name", "")] + product.get("aliases", [])
-        ).lower()
+            [product.get("name", "")]
+            + product.get("aliases", [])
+        )
 
-        terms = [
-            term for term in re.findall(r"[\w'-]+", query)
-            if len(term) > 1
-        ]
+        searchable_normalized = normalize_product_name(
+            searchable
+        )
 
-        if query in searchable or (
-            terms and all(term in searchable for term in terms)
+        query_normalized = normalize_product_name(
+            query
+        )
+
+        terms = query_normalized.split()
+
+        if (
+            query_normalized in searchable_normalized
+            or (
+                terms
+                and all(
+                    term in searchable_normalized
+                    for term in terms
+                )
+            )
         ):
             neural_matches.append(product)
 
@@ -1088,6 +1599,9 @@ def catalog_search(
         "amplitube_matches": amplitube_items,
         "amplitube_inventory_status": (
             bundle["amplitube"].get("status")
+        ),
+        "neural_catalog_status": (
+            bundle["neural_dsp"].get("status")
         ),
         "sources": {
             "neural_dsp": NEURAL_CATALOG_URL,
@@ -1100,13 +1614,6 @@ def catalog_search(
 # NEURAL DSP VALIDATION
 # ============================================================
 
-def normalize_product_name(value):
-    value = clean_text(value, 200).lower()
-    value = value.replace("&", " and ")
-    value = re.sub(r"[^a-z0-9]+", " ", value)
-    return re.sub(r"\s+", " ", value).strip()
-
-
 def get_verified_neural_products(catalog_bundle=None):
     if catalog_bundle is None:
         catalog_bundle = get_catalog_bundle()
@@ -1118,6 +1625,7 @@ def get_verified_neural_products(catalog_bundle=None):
     )
 
     products = merge_nolly_x_product(products)
+
     lookup = {}
 
     for product in products:
@@ -1126,8 +1634,14 @@ def get_verified_neural_products(catalog_bundle=None):
         if not canonical_name:
             continue
 
-        for name in [canonical_name] + product.get("aliases", []):
+        aliases = (
+            [canonical_name]
+            + product.get("aliases", [])
+        )
+
+        for name in aliases:
             normalized = normalize_product_name(name)
+
             if normalized:
                 lookup[normalized] = product
 
@@ -1136,43 +1650,63 @@ def get_verified_neural_products(catalog_bundle=None):
         "Archetype Nolly",
         "Archetype: Nolly",
         "Archetype Nolly X",
+        "Archetype: Nolly X",
     ):
-        lookup[normalize_product_name(alias)] = NOLLY_X_PRODUCT
+        lookup[
+            normalize_product_name(alias)
+        ] = NOLLY_X_PRODUCT
 
     return products, lookup
 
 
 def canonical_neural_product(value, lookup):
     normalized = normalize_product_name(value)
-    return lookup.get(normalized) if normalized else None
+
+    return (
+        lookup.get(normalized)
+        if normalized
+        else None
+    )
 
 
-def validate_neural_recommendations(neural_dsp, catalog_bundle):
+def validate_neural_recommendations(
+    neural_dsp,
+    catalog_bundle,
+):
     if not isinstance(neural_dsp, dict):
         neural_dsp = {}
 
-    products, lookup = get_verified_neural_products(catalog_bundle)
+    products, lookup = get_verified_neural_products(
+        catalog_bundle
+    )
+
     warnings = []
 
-    limitations = neural_dsp.get("limitations", [])
+    limitations = neural_dsp.get(
+        "limitations",
+        [],
+    )
 
     if not isinstance(limitations, list):
         limitations = [limitations]
 
-    # Convert all limitation entries to safe strings.
     limitations = [
         clean_text(item, 500)
         for item in limitations
         if isinstance(item, (str, int, float))
     ]
 
-    recommendations = neural_dsp.get("recommendations", [])
+    recommendations = neural_dsp.get(
+        "recommendations",
+        [],
+    )
 
     if not isinstance(recommendations, list):
         recommendations = []
 
     recommended = str(
-        neural_dsp.get("recommended_plugin", "") or ""
+        neural_dsp.get("recommended_plugin", "")
+        or ""
     ).strip()
 
     if not recommended and recommendations:
@@ -1185,40 +1719,58 @@ def validate_neural_recommendations(neural_dsp, catalog_bundle):
                 or first.get("product")
                 or ""
             ).strip()
+
         elif isinstance(first, (str, int, float)):
             recommended = str(first).strip()
 
-    matched = canonical_neural_product(recommended, lookup)
+    matched = canonical_neural_product(
+        recommended,
+        lookup,
+    )
 
     if matched:
         canonical_name = matched["name"]
-        neural_dsp["recommended_plugin"] = canonical_name
 
-        if normalize_product_name(recommended) != normalize_product_name(
+        neural_dsp["recommended_plugin"] = (
+            canonical_name
+        )
+
+        if normalize_product_name(
+            recommended
+        ) != normalize_product_name(
             canonical_name
         ):
             limitations.append(
-                f"Legacy or alternate product name '{recommended}' "
-                f"was normalized to '{canonical_name}'."
+                f"Legacy or alternate product name "
+                f"'{recommended}' was normalized to "
+                f"'{canonical_name}'."
             )
+
     else:
-        if recommended and recommended.upper() != "UNKNOWN":
+        if (
+            recommended
+            and recommended.upper() != "UNKNOWN"
+        ):
             limitations.append(
-                f"The AI suggested '{recommended}', but that name "
-                "could not be matched to a verified Neural DSP catalog "
-                "product. It has not been accepted as a verified product."
+                f"The AI suggested '{recommended}', but "
+                "that name could not be matched to a "
+                "Neural DSP catalog product. It has not "
+                "been accepted as a verified product."
             )
 
         neural_dsp["recommended_plugin"] = (
-            "UNKNOWN (not in verified Neural DSP catalog)"
+            "UNKNOWN (not in Neural DSP catalog)"
         )
 
         warnings.append(
-            "The AI's Neural DSP recommendation did not match a "
-            "verified catalog product."
+            "The AI's Neural DSP recommendation did not "
+            "match a catalog product."
         )
 
-    alternatives = neural_dsp.get("alternatives", [])
+    alternatives = neural_dsp.get(
+        "alternatives",
+        [],
+    )
 
     if not isinstance(alternatives, list):
         alternatives = []
@@ -1231,6 +1783,7 @@ def validate_neural_recommendations(neural_dsp, catalog_bundle):
                 or recommendation.get("product")
                 or ""
             )
+
         elif isinstance(recommendation, (str, int, float)):
             alternatives.append(str(recommendation))
 
@@ -1245,25 +1798,39 @@ def validate_neural_recommendations(neural_dsp, catalog_bundle):
                 or alternative.get("product")
                 or ""
             )
+
         elif isinstance(alternative, (str, int, float)):
             candidate_name = str(alternative)
+
         else:
             continue
 
-        candidate_name = str(candidate_name).strip()
-        match = canonical_neural_product(candidate_name, lookup)
+        candidate_name = str(
+            candidate_name
+        ).strip()
+
+        match = canonical_neural_product(
+            candidate_name,
+            lookup,
+        )
 
         if match:
             canonical_name = match["name"]
 
             if (
-                canonical_name != neural_dsp["recommended_plugin"]
-                and canonical_name not in verified_alternatives
+                canonical_name
+                != neural_dsp["recommended_plugin"]
+                and canonical_name
+                not in verified_alternatives
             ):
-                verified_alternatives.append(canonical_name)
+                verified_alternatives.append(
+                    canonical_name
+                )
 
         elif candidate_name:
-            rejected_alternatives.append(candidate_name)
+            rejected_alternatives.append(
+                candidate_name
+            )
 
     if rejected_alternatives:
         limitations.append(
@@ -1272,18 +1839,31 @@ def validate_neural_recommendations(neural_dsp, catalog_bundle):
         )
 
         warnings.append(
-            "One or more AI-generated Neural DSP alternatives were "
-            "not found in the verified catalog and were removed."
+            "One or more AI-generated Neural DSP alternatives "
+            "were not found in the catalog and were removed."
         )
 
     neural_dsp["alternatives"] = verified_alternatives
-    neural_dsp["limitations"] = list(dict.fromkeys(limitations))
+
+    neural_dsp["limitations"] = list(
+        dict.fromkeys(limitations)
+    )
 
     neural_dsp["catalog_validation"] = {
         "status": "validated",
-        "verified_product_count": len(products),
+        "catalog_product_count": len(products),
         "recommended_plugin_verified": bool(matched),
-        "alternatives_verified": len(verified_alternatives),
+        "recommended_plugin_catalog_status": (
+            matched.get("catalog_status")
+            if matched else None
+        ),
+        "recommended_plugin_status_code": (
+            matched.get("catalog_status_code")
+            if matched else None
+        ),
+        "alternatives_verified": len(
+            verified_alternatives
+        ),
         "catalog_source": NEURAL_CATALOG_URL,
     }
 
@@ -1294,10 +1874,25 @@ def validate_neural_recommendations(neural_dsp, catalog_bundle):
 # DDGS RESEARCH SEARCH
 # ============================================================
 
-def source_relevance(item, artist, album, song, query):
-    title = clean_text(item.get("title", "")).lower()
-    snippet = clean_text(item.get("body", "")).lower()
-    url = str(item.get("href", "")).lower()
+def source_relevance(
+    item,
+    artist,
+    album,
+    song,
+    query,
+):
+    title = clean_text(
+        item.get("title", "")
+    ).lower()
+
+    snippet = clean_text(
+        item.get("body", "")
+    ).lower()
+
+    url = str(
+        item.get("href", "")
+    ).lower()
+
     combined = f"{title} {snippet} {url}"
     query_lower = query.lower()
 
@@ -1305,35 +1900,54 @@ def source_relevance(item, artist, album, song, query):
 
     artist_words = [
         word.lower()
-        for word in re.findall(r"\b[\w'-]+\b", artist)
+        for word in re.findall(
+            r"\b[\w'-]+\b",
+            artist,
+        )
         if len(word) > 2
     ]
 
     album_words = [
         word.lower()
-        for word in re.findall(r"\b[\w'-]+\b", album)
+        for word in re.findall(
+            r"\b[\w'-]+\b",
+            album,
+        )
         if len(word) > 2
     ]
 
     song_words = [
         word.lower()
-        for word in re.findall(r"\b[\w'-]+\b", song)
+        for word in re.findall(
+            r"\b[\w'-]+\b",
+            song,
+        )
         if len(word) > 2
     ]
 
-    artist_match = any(word in combined for word in artist_words)
+    artist_match = any(
+        word in combined
+        for word in artist_words
+    )
 
     if artist_match:
         score += 5
 
-    if album_words and any(word in combined for word in album_words):
+    if album_words and any(
+        word in combined
+        for word in album_words
+    ):
         score += 4
 
-    if song_words and any(word in combined for word in song_words):
+    if song_words and any(
+        word in combined
+        for word in song_words
+    ):
         score += 4
 
     gear_matches = sum(
-        1 for term in RELEVANCE_TERMS if term in combined
+        1 for term in RELEVANCE_TERMS
+        if term in combined
     )
 
     score += min(gear_matches, 5)
@@ -1350,9 +1964,16 @@ def source_relevance(item, artist, album, song, query):
         score += 2
 
     if not artist_match:
-        if album_words and any(word in combined for word in album_words):
+        if (
+            album_words
+            and any(word in combined for word in album_words)
+        ):
             score += 1
-        elif song_words and any(word in combined for word in song_words):
+
+        elif (
+            song_words
+            and any(word in combined for word in song_words)
+        ):
             score += 1
 
     return score
@@ -1391,7 +2012,11 @@ def build_search_queries(artist, album, song):
 
 
 def search_web(artist, album, song):
-    searches = build_search_queries(artist, album, song)
+    searches = build_search_queries(
+        artist,
+        album,
+        song,
+    )
 
     diagnostics = {
         "provider": "DDGS",
@@ -1408,24 +2033,36 @@ def search_web(artist, album, song):
 
     candidates = []
     seen = set()
-    backend_attempts = ["auto", "bing", "google", "brave"]
+
+    backend_attempts = [
+        "auto",
+        "bing",
+        "google",
+        "brave",
+    ]
 
     for backend in backend_attempts:
         if len(candidates) >= MAX_SOURCES:
             break
 
-        diagnostics["backends_attempted"].append(backend)
+        diagnostics["backends_attempted"].append(
+            backend
+        )
+
         backend_count = 0
 
         if backend == "auto":
             query_batch = searches[:8]
+
         elif backend in ("bing", "google"):
             query_batch = searches[:6]
+
         else:
             query_batch = searches[:5]
 
         try:
             with DDGS(timeout=15) as ddgs:
+
                 for query in query_batch:
                     if len(candidates) >= MAX_SOURCES:
                         break
@@ -1443,7 +2080,9 @@ def search_web(artist, album, song):
                             diagnostics["raw_results"] += 1
                             backend_count += 1
 
-                            url = str(item.get("href", "")).strip()
+                            url = str(
+                                item.get("href", "")
+                            ).strip()
 
                             if not is_valid_source_url(url):
                                 continue
@@ -1451,29 +2090,55 @@ def search_web(artist, album, song):
                             diagnostics["valid_urls"] += 1
 
                             normalized_url = (
-                                url.split("#")[0].rstrip("/").lower()
+                                url.split("#")[0]
+                                .rstrip("/")
+                                .lower()
                             )
 
                             if normalized_url in seen:
                                 continue
 
-                            title = clean_text(item.get("title", ""))
-                            snippet = clean_text(item.get("body", ""))
+                            title = clean_text(
+                                item.get("title", "")
+                            )
+
+                            snippet = clean_text(
+                                item.get("body", "")
+                            )
 
                             if not title:
                                 continue
 
                             score = source_relevance(
-                                item, artist, album, song, query
+                                item,
+                                artist,
+                                album,
+                                song,
+                                query,
                             )
 
-                            combined = (title + " " + snippet).lower()
-                            artist_match = artist.lower() in combined
-                            song_match = bool(song) and song.lower() in combined
-                            album_match = bool(album) and album.lower() in combined
+                            combined = (
+                                title + " " + snippet
+                            ).lower()
+
+                            artist_match = (
+                                artist.lower() in combined
+                            )
+
+                            song_match = (
+                                bool(song)
+                                and song.lower() in combined
+                            )
+
+                            album_match = (
+                                bool(album)
+                                and album.lower() in combined
+                            )
 
                             if score < 2 and not (
-                                artist_match or song_match or album_match
+                                artist_match
+                                or song_match
+                                or album_match
                             ):
                                 continue
 
@@ -1502,10 +2167,14 @@ def search_web(artist, album, song):
                 "error": str(error)[:250],
             })
 
-        diagnostics["backend_results"][backend] = backend_count
+        diagnostics["backend_results"][backend] = (
+            backend_count
+        )
 
-        # Continue to fallback backends if fewer than 12 sources exist.
-        if backend == "auto" and len(candidates) >= MAX_SOURCES:
+        if (
+            backend == "auto"
+            and len(candidates) >= MAX_SOURCES
+        ):
             break
 
     candidates.sort(
@@ -1514,9 +2183,13 @@ def search_web(artist, album, song):
     )
 
     selected = candidates[:MAX_SOURCES]
+
     results = []
 
-    for index, item in enumerate(selected, start=1):
+    for index, item in enumerate(
+        selected,
+        start=1,
+    ):
         results.append({
             "source_id": f"S{index}",
             "title": item["title"],
@@ -1535,10 +2208,13 @@ def search_web(artist, album, song):
 
     if results:
         diagnostics["status"] = "success"
+
     elif diagnostics["raw_results"] > 0:
         diagnostics["status"] = "results_filtered"
+
     elif diagnostics["errors"]:
         diagnostics["status"] = "search_errors"
+
     else:
         diagnostics["status"] = "no_results"
 
@@ -1550,20 +2226,30 @@ def research_source_pages(results):
 
     ranked = sorted(
         results,
-        key=lambda item: item.get("relevance_score", 0),
+        key=lambda item: item.get(
+            "relevance_score",
+            0,
+        ),
         reverse=True,
     )
 
     for item in ranked[:MAX_PAGE_FETCHES]:
-        page, error = fetch_page_text(item.get("url", ""))
+        page, error = fetch_page_text(
+            item.get("url", "")
+        )
 
         if page:
             item["page_status"] = "Full page extracted"
             item["page_title"] = page["page_title"]
             item["page_text"] = page["page_text"]
+
             fetched_count += 1
+
         else:
-            item["page_status"] = error or "Fetch failed"
+            item["page_status"] = (
+                error or "Fetch failed"
+            )
+
             item["page_title"] = ""
             item["page_text"] = ""
 
@@ -1583,67 +2269,169 @@ def research_source_pages(results):
 def build_catalog_prompt_context(bundle):
     lines = []
 
-    neural = bundle.get("neural_dsp", {})
-    neural_products = neural.get("products", [])
+    neural = bundle.get(
+        "neural_dsp",
+        {},
+    )
 
-    neural_names = [
-        item.get("name", "")
-        for item in neural_products
-        if item.get("name")
-    ]
+    neural_products = neural.get(
+        "products",
+        [],
+    )
 
-    if "Archetype: Nolly X" not in neural_names:
-        neural_names.append("Archetype: Nolly X")
+    lines.append(
+        "NEURAL DSP CATALOG PRODUCTS:"
+    )
 
-    lines.append("VERIFIED NEURAL DSP PRODUCTS:")
-    lines.extend(f"- {name}" for name in neural_names)
+    for product in neural_products:
+        name = product.get("name", "")
 
-    amplitube = bundle.get("amplitube", {})
-    items = amplitube.get("items", [])
+        if not name:
+            continue
 
-    lines.append("\nAMPLITUBE 5 MAX INVENTORY:")
+        status = product.get(
+            "catalog_status",
+            "Catalog status unavailable",
+        )
+
+        lines.append(
+            f"- {name} | Catalog status: {status}"
+        )
+
+    lines.append(
+        "\nNEURAL DSP CATALOG STATUS:"
+    )
+
+    lines.append(
+        str(neural.get("status", "Unknown"))
+    )
+
+    amplitube = bundle.get(
+        "amplitube",
+        {},
+    )
+
+    items = amplitube.get(
+        "items",
+        [],
+    )
+
+    lines.append(
+        "\nAMPLITUBE 5 MAX INVENTORY:"
+    )
+
+    lines.append(
+        "Inventory status: "
+        + str(amplitube.get("status", "Unknown"))
+    )
+
+    lines.append(
+        "Official advertised total: "
+        + str(
+            amplitube.get(
+                "official_advertised_total",
+                AMPLITUBE_EXPECTED_TOTAL,
+            )
+        )
+    )
+
+    lines.append(
+        "Extracted inventory total: "
+        + str(
+            amplitube.get(
+                "extracted_total",
+                0,
+            )
+        )
+    )
 
     categories = [
-        "AMP", "CAB", "STOMP", "RACK",
-        "SPEAKER", "MIC", "ROOM",
+        "AMP",
+        "CAB",
+        "STOMP",
+        "RACK",
+        "SPEAKER",
+        "MIC",
+        "ROOM",
     ]
 
     for category in categories:
         names = sorted({
             item.get("name", "")
             for item in items
-            if item.get("category", "").upper() == category
-            and item.get("name")
+            if (
+                item.get("category", "").upper()
+                == category
+                and item.get("name")
+            )
         })
 
         if names:
-            lines.append(f"\n{category}:")
-            lines.extend(f"- {name}" for name in names)
+            lines.append(
+                f"\n{category}:"
+            )
+
+            lines.extend(
+                f"- {name}"
+                for name in names
+            )
 
     lines.append(
-        "\nUse exact inventory names when recommending software gear. "
-        "Do not invent plugin controls, historical gear claims, or "
-        "software products. Distinguish verified historical equipment "
-        "from modern recreation suggestions."
+        "\nUse exact inventory names when recommending "
+        "software gear. Do not invent plugin controls, "
+        "historical gear claims, or software products. "
+        "Distinguish verified historical equipment from "
+        "modern recreation suggestions."
+    )
+
+    lines.append(
+        "A catalog fallback is not the same as a live "
+        "catalog listing. Do not describe fallback products "
+        "as freshly scraped listings."
     )
 
     return "\n".join(lines)
 
 
-def build_prompt(artist, album, song, results, catalog_context=""):
+def build_prompt(
+    artist,
+    album,
+    song,
+    results,
+    catalog_context="",
+):
     subject = " ".join(
-        part for part in [artist, album, song] if part
+        part
+        for part in [artist, album, song]
+        if part
     )
 
     source_sections = []
 
     for item in results:
-        source_id = item.get("source_id") or item.get("id", "")
-        title = item.get("title", "Untitled")
+        source_id = (
+            item.get("source_id")
+            or item.get("id", "")
+        )
+
+        title = item.get(
+            "title",
+            "Untitled",
+        )
+
         domain = item.get("domain", "")
         url = item.get("url", "")
-        query = item.get("search_query") or item.get("query", "")
-        status = item.get("page_status", "not fetched")
+
+        query = (
+            item.get("search_query")
+            or item.get("query", "")
+        )
+
+        status = item.get(
+            "page_status",
+            "not fetched",
+        )
+
         snippet = item.get("snippet", "")
         page_text = item.get("page_text", "")
 
@@ -1658,17 +2446,24 @@ def build_prompt(artist, album, song, results, catalog_context=""):
         ]
 
         if page_text:
-            section.append(f"Extracted page text:\n{page_text}")
-        else:
             section.append(
-                "Full page text unavailable. Use only the supplied "
-                "search-result information and do not imply the page "
-                "was fully reviewed."
+                f"Extracted page text:\n{page_text}"
             )
 
-        source_sections.append("\n".join(section))
+        else:
+            section.append(
+                "Full page text unavailable. Use only "
+                "the supplied search-result information "
+                "and do not imply the page was fully reviewed."
+            )
 
-    source_text = "\n\n".join(source_sections)
+        source_sections.append(
+            "\n".join(section)
+        )
+
+    source_text = "\n\n".join(
+        source_sections
+    )
 
     return f"""
 You are ToneHunter AI, a rigorous guitar-tone research assistant.
@@ -1686,8 +2481,8 @@ Research the guitar tones associated with this recording.
 
 IMPORTANT EVIDENCE RULES:
 
-1. Never invent historical equipment, interviews, recording techniques,
-   product names, NAM profiles, IRs, URLs, or citations.
+1. Never invent historical equipment, interviews, recording
+   techniques, product names, NAM profiles, IRs, URLs, or citations.
 
 2. Clearly distinguish:
    REPORTED: A source explicitly reports the information.
@@ -1833,16 +2628,31 @@ The JSON must be syntactically valid.
 # REPORT VALIDATION
 # ============================================================
 
-def validate_report(data, results, model_name, catalog_bundle=None):
+def validate_report(
+    data,
+    results,
+    model_name,
+    catalog_bundle=None,
+):
     warnings = []
 
     if not isinstance(data, dict):
-        raise ValueError("AI response was not a JSON object.")
+        raise ValueError(
+            "AI response was not a JSON object."
+        )
 
-    analysis = data.get("analysis", "")
+    analysis = data.get(
+        "analysis",
+        "",
+    )
 
-    if not isinstance(analysis, str) or not analysis.strip():
-        raise ValueError("AI response did not contain a valid analysis.")
+    if (
+        not isinstance(analysis, str)
+        or not analysis.strip()
+    ):
+        raise ValueError(
+            "AI response did not contain a valid analysis."
+        )
 
     trusted_sources = {
         item.get("source_id") or item.get("id"): item
@@ -1850,7 +2660,9 @@ def validate_report(data, results, model_name, catalog_bundle=None):
         if item.get("source_id") or item.get("id")
     }
 
-    valid_ids = set(trusted_sources)
+    valid_ids = set(
+        trusted_sources
+    )
 
     def replace_invalid_citations(match):
         citation_id = match.group(1)
@@ -1859,6 +2671,7 @@ def validate_report(data, results, model_name, catalog_bundle=None):
             warnings.append(
                 f"Unsupported citation removed: {citation_id}"
             )
+
             return "[UNSUPPORTED CITATION]"
 
         return match.group(0)
@@ -1869,14 +2682,18 @@ def validate_report(data, results, model_name, catalog_bundle=None):
         analysis,
     )
 
-    ai_sources = data.get("sources_used", [])
+    ai_sources = data.get(
+        "sources_used",
+        [],
+    )
 
     if not isinstance(ai_sources, list):
         ai_sources = []
-        warnings.append("Invalid sources_used structure.")
 
-    # Rebuild source metadata from trusted search results.
-    # The AI is allowed to provide relevance text only.
+        warnings.append(
+            "Invalid sources_used structure."
+        )
+
     validated_sources = []
     seen_source_ids = set()
 
@@ -1884,18 +2701,22 @@ def validate_report(data, results, model_name, catalog_bundle=None):
         if not isinstance(source, dict):
             continue
 
-        source_id = str(source.get("id", ""))
+        source_id = str(
+            source.get("id", "")
+        )
 
         if source_id not in trusted_sources:
             warnings.append(
                 f"Unsupported source reference omitted: {source_id}"
             )
+
             continue
 
         if source_id in seen_source_ids:
             continue
 
         seen_source_ids.add(source_id)
+
         original = trusted_sources[source_id]
 
         validated_sources.append({
@@ -1908,37 +2729,59 @@ def validate_report(data, results, model_name, catalog_bundle=None):
             ),
         })
 
-    neural_dsp = data.get("neural_dsp", {})
+    neural_dsp = data.get(
+        "neural_dsp",
+        {},
+    )
 
     if not isinstance(neural_dsp, dict):
         neural_dsp = {}
-        warnings.append("Invalid Neural DSP recommendation structure.")
 
-    neural_dsp, neural_warnings = validate_neural_recommendations(
-        neural_dsp,
-        catalog_bundle,
+        warnings.append(
+            "Invalid Neural DSP recommendation structure."
+        )
+
+    neural_dsp, neural_warnings = (
+        validate_neural_recommendations(
+            neural_dsp,
+            catalog_bundle,
+        )
     )
 
-    warnings.extend(neural_warnings)
+    warnings.extend(
+        neural_warnings
+    )
 
-    signal_chain = data.get("signal_chain", {})
+    signal_chain = data.get(
+        "signal_chain",
+        {},
+    )
 
     if not isinstance(signal_chain, dict):
         signal_chain = {}
-        warnings.append("Invalid signal_chain structure.")
+
+        warnings.append(
+            "Invalid signal_chain structure."
+        )
 
     def clean_chain(value, label):
         if not isinstance(value, list):
             warnings.append(
-                f"Invalid {label} signal chain; replaced with an empty list."
+                f"Invalid {label} signal chain; "
+                "replaced with an empty list."
             )
+
             return []
 
         cleaned = []
 
         for entry in value[:30]:
             if isinstance(entry, str):
-                text = clean_text(entry, 500)
+                text = clean_text(
+                    entry,
+                    500,
+                )
+
                 if text:
                     cleaned.append(text)
 
@@ -1946,9 +2789,15 @@ def validate_report(data, results, model_name, catalog_bundle=None):
                 safe_entry = {}
 
                 for key, item in list(entry.items())[:15]:
-                    if isinstance(item, (str, int, float, bool)):
-                        safe_entry[clean_text(key, 80)] = clean_text(
-                            item, 500
+                    if isinstance(
+                        item,
+                        (str, int, float, bool),
+                    ):
+                        safe_entry[
+                            clean_text(key, 80)
+                        ] = clean_text(
+                            item,
+                            500,
                         )
 
                 if safe_entry:
@@ -1958,11 +2807,17 @@ def validate_report(data, results, model_name, catalog_bundle=None):
 
     signal_chain = {
         "historical": clean_chain(
-            signal_chain.get("historical", []),
+            signal_chain.get(
+                "historical",
+                [],
+            ),
             "historical",
         ),
         "modern_recreation": clean_chain(
-            signal_chain.get("modern_recreation", []),
+            signal_chain.get(
+                "modern_recreation",
+                [],
+            ),
             "modern_recreation",
         ),
     }
@@ -1970,17 +2825,24 @@ def validate_report(data, results, model_name, catalog_bundle=None):
     fetched = sum(
         1 for item in results
         if (
-            "extracted" in item.get("page_status", "").lower()
-            or "fetched" in item.get("page_status", "").lower()
+            "extracted"
+            in item.get("page_status", "").lower()
+            or "fetched"
+            in item.get("page_status", "").lower()
         )
     )
 
     failed = sum(
         1 for item in results
         if (
-            item.get("page_status", "").upper().startswith("HTTP")
-            or "failed" in item.get("page_status", "").lower()
-            or "could not be reached" in item.get("page_status", "").lower()
+            item.get(
+                "page_status",
+                "",
+            ).upper().startswith("HTTP")
+            or "failed"
+            in item.get("page_status", "").lower()
+            or "could not be reached"
+            in item.get("page_status", "").lower()
         )
     )
 
@@ -2010,9 +2872,16 @@ def validate_report(data, results, model_name, catalog_bundle=None):
     }
 
 
-def parse_report(raw, results, model_name, catalog_bundle=None):
+def parse_report(
+    raw,
+    results,
+    model_name,
+    catalog_bundle=None,
+):
     if not isinstance(raw, str):
-        raise ValueError("AI returned an empty or invalid response.")
+        raise ValueError(
+            "AI returned an empty or invalid response."
+        )
 
     cleaned = raw.strip()
 
@@ -2023,10 +2892,16 @@ def parse_report(raw, results, model_name, catalog_bundle=None):
             cleaned,
             flags=re.IGNORECASE,
         )
-        cleaned = re.sub(r"\s*```$", "", cleaned)
+
+        cleaned = re.sub(
+            r"\s*```$",
+            "",
+            cleaned,
+        )
 
     try:
         data = json.loads(cleaned)
+
     except json.JSONDecodeError as exc:
         raise ValueError(
             f"AI returned invalid JSON: {exc}"
@@ -2044,11 +2919,19 @@ def parse_report(raw, results, model_name, catalog_bundle=None):
 # GEMINI AI
 # ============================================================
 
-def analyze_with_gemini(prompt, results, catalog_bundle=None):
-    api_key = os.getenv("GEMINI_API_KEY")
+def analyze_with_gemini(
+    prompt,
+    results,
+    catalog_bundle=None,
+):
+    api_key = os.getenv(
+        "GEMINI_API_KEY"
+    )
 
     if not api_key:
-        raise RuntimeError("GEMINI_API_KEY is not configured.")
+        raise RuntimeError(
+            "GEMINI_API_KEY is not configured."
+        )
 
     from google import genai
     from google.genai import types
@@ -2060,7 +2943,9 @@ def analyze_with_gemini(prompt, results, catalog_bundle=None):
 
     client = genai.Client(
         api_key=api_key,
-        http_options={"timeout": 120000},
+        http_options={
+            "timeout": 120000,
+        },
     )
 
     response = client.models.generate_content(
@@ -2074,7 +2959,9 @@ def analyze_with_gemini(prompt, results, catalog_bundle=None):
     )
 
     if not response or not response.text:
-        raise RuntimeError("Gemini returned an empty response.")
+        raise RuntimeError(
+            "Gemini returned an empty response."
+        )
 
     return parse_report(
         response.text,
@@ -2088,11 +2975,19 @@ def analyze_with_gemini(prompt, results, catalog_bundle=None):
 # GROQ BACKUP AI
 # ============================================================
 
-def analyze_with_groq(prompt, results, catalog_bundle=None):
-    api_key = os.getenv("GROQ_API_KEY")
+def analyze_with_groq(
+    prompt,
+    results,
+    catalog_bundle=None,
+):
+    api_key = os.getenv(
+        "GROQ_API_KEY"
+    )
 
     if not api_key:
-        raise RuntimeError("GROQ_API_KEY is not configured.")
+        raise RuntimeError(
+            "GROQ_API_KEY is not configured."
+        )
 
     model_name = os.getenv(
         "GROQ_MODEL",
@@ -2116,7 +3011,9 @@ def analyze_with_groq(prompt, results, catalog_bundle=None):
         ],
         "temperature": 0.2,
         "max_completion_tokens": 12000,
-        "response_format": {"type": "json_object"},
+        "response_format": {
+            "type": "json_object",
+        },
     }
 
     request = urllib.request.Request(
@@ -2130,22 +3027,34 @@ def analyze_with_groq(prompt, results, catalog_bundle=None):
     )
 
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with urllib.request.urlopen(
+            request,
+            timeout=120,
+        ) as response:
+
             response_data = json.loads(
                 response.read().decode("utf-8")
             )
 
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
+        body = exc.read().decode(
+            "utf-8",
+            errors="replace",
+        )
 
         raise RuntimeError(
             f"Groq HTTP {exc.code}: {body[:1500]}"
         ) from exc
 
-    choices = response_data.get("choices", [])
+    choices = response_data.get(
+        "choices",
+        [],
+    )
 
     if not choices:
-        raise RuntimeError("Groq returned no completion choices.")
+        raise RuntimeError(
+            "Groq returned no completion choices."
+        )
 
     raw = (
         choices[0]
@@ -2165,7 +3074,11 @@ def analyze_with_groq(prompt, results, catalog_bundle=None):
 # AI PROVIDER FALLBACK
 # ============================================================
 
-def analyze_with_ai(prompt, results, catalog_bundle=None):
+def analyze_with_ai(
+    prompt,
+    results,
+    catalog_bundle=None,
+):
     errors = []
 
     try:
@@ -2174,8 +3087,11 @@ def analyze_with_ai(prompt, results, catalog_bundle=None):
             results,
             catalog_bundle,
         )
+
     except Exception as exc:
-        errors.append(f"Gemini: {exc}")
+        errors.append(
+            f"Gemini: {exc}"
+        )
 
     try:
         report = analyze_with_groq(
@@ -2191,10 +3107,13 @@ def analyze_with_ai(prompt, results, catalog_bundle=None):
         return report
 
     except Exception as exc:
-        errors.append(f"Groq: {exc}")
+        errors.append(
+            f"Groq: {exc}"
+        )
 
     raise RuntimeError(
-        "All AI providers failed. " + " | ".join(errors)
+        "All AI providers failed. "
+        + " | ".join(errors)
     )
 
 
@@ -2204,7 +3123,9 @@ def analyze_with_ai(prompt, results, catalog_bundle=None):
 
 def run_research(artist, album, song):
     subject = " ".join(
-        part for part in [artist, album, song] if part
+        part
+        for part in [artist, album, song]
+        if part
     )
 
     results, search_diagnostics = search_web(
@@ -2213,19 +3134,34 @@ def run_research(artist, album, song):
         song,
     )
 
-    fetched_count = research_source_pages(results)
+    fetched_count = research_source_pages(
+        results
+    )
 
     try:
         catalog_bundle = get_catalog_bundle()
+
     except Exception as exc:
         catalog_bundle = {
             "catalog_version": VERSION,
             "neural_dsp": {
-                "products": [dict(NOLLY_X_PRODUCT)]
+                "products": [
+                    dict(NOLLY_X_PRODUCT)
+                ],
+                "status": (
+                    "Catalog fallback used"
+                ),
             },
-            "amplitube": {"items": []},
+            "amplitube": {
+                "items": [],
+                "status": (
+                    "Catalog unavailable"
+                ),
+            },
         }
+
         catalog_error = str(exc)
+
     else:
         catalog_error = None
 
@@ -2264,7 +3200,10 @@ def run_research(artist, album, song):
             },
         )
 
-    warnings = report.get("warnings", [])
+    warnings = report.get(
+        "warnings",
+        [],
+    )
 
     if catalog_error:
         warnings.append(
@@ -2274,13 +3213,48 @@ def run_research(artist, album, song):
     catalog_validation = {
         "neural_dsp_products": len(
             catalog_bundle.get(
-                "neural_dsp", {}
-            ).get("products", [])
+                "neural_dsp",
+                {},
+            ).get(
+                "products",
+                [],
+            )
+        ),
+        "neural_dsp_live_products": (
+            catalog_bundle.get(
+                "neural_dsp",
+                {},
+            ).get(
+                "live_catalog_count",
+                0,
+            )
+        ),
+        "neural_dsp_inferred_products": (
+            catalog_bundle.get(
+                "neural_dsp",
+                {},
+            ).get(
+                "slug_inferred_count",
+                0,
+            )
         ),
         "amplitube_items": len(
             catalog_bundle.get(
-                "amplitube", {}
-            ).get("items", [])
+                "amplitube",
+                {},
+            ).get(
+                "items",
+                [],
+            )
+        ),
+        "amplitube_complete_match": (
+            catalog_bundle.get(
+                "amplitube",
+                {},
+            ).get(
+                "complete_match",
+                False,
+            )
         ),
     }
 
@@ -2323,9 +3297,19 @@ def run_research(artist, album, song):
 @app.get("/api/research")
 def research(
     request: Request,
-    artist: str = Query(..., min_length=1, max_length=120),
-    album: str = Query("", max_length=120),
-    song: str = Query("", max_length=120),
+    artist: str = Query(
+        ...,
+        min_length=1,
+        max_length=120,
+    ),
+    album: str = Query(
+        "",
+        max_length=120,
+    ),
+    song: str = Query(
+        "",
+        max_length=120,
+    ),
 ):
     check_rate_limit(request)
 
@@ -2339,14 +3323,23 @@ def research(
             detail="Artist is required.",
         )
 
-    if not _research_semaphore.acquire(blocking=False):
+    if not _research_semaphore.acquire(
+        blocking=False
+    ):
         raise HTTPException(
             status_code=503,
-            detail="Research is busy. Please try again shortly.",
+            detail=(
+                "Research is busy. Please try again shortly."
+            ),
         )
 
     try:
-        return run_research(artist, album, song)
+        return run_research(
+            artist,
+            album,
+            song,
+        )
+
     finally:
         _research_semaphore.release()
 
@@ -2359,7 +3352,9 @@ def research(
 async def research_post(request: Request):
     check_rate_limit(request)
 
-    content_length = request.headers.get("content-length")
+    content_length = request.headers.get(
+        "content-length"
+    )
 
     if content_length:
         try:
@@ -2368,6 +3363,7 @@ async def research_post(request: Request):
                     status_code=413,
                     detail="Request body is too large.",
                 )
+
         except ValueError:
             raise HTTPException(
                 status_code=400,
@@ -2383,22 +3379,37 @@ async def research_post(request: Request):
         )
 
     try:
-        payload = json.loads(body.decode("utf-8"))
+        payload = json.loads(
+            body.decode("utf-8")
+        )
+
     except Exception:
         raise HTTPException(
             status_code=400,
-            detail="Request body must contain valid JSON.",
+            detail=(
+                "Request body must contain valid JSON."
+            ),
         )
 
     if not isinstance(payload, dict):
         raise HTTPException(
             status_code=400,
-            detail="Request body must be a JSON object.",
+            detail=(
+                "Request body must be a JSON object."
+            ),
         )
 
-    artist = str(payload.get("artist", "")).strip()
-    album = str(payload.get("album", "")).strip()
-    song = str(payload.get("song", "")).strip()
+    artist = str(
+        payload.get("artist", "")
+    ).strip()
+
+    album = str(
+        payload.get("album", "")
+    ).strip()
+
+    song = str(
+        payload.get("song", "")
+    ).strip()
 
     if not artist:
         raise HTTPException(
@@ -2419,13 +3430,22 @@ async def research_post(request: Request):
             ),
         )
 
-    if not _research_semaphore.acquire(blocking=False):
+    if not _research_semaphore.acquire(
+        blocking=False
+    ):
         raise HTTPException(
             status_code=503,
-            detail="Research is busy. Please try again shortly.",
+            detail=(
+                "Research is busy. Please try again shortly."
+            ),
         )
 
     try:
-        return run_research(artist, album, song)
+        return run_research(
+            artist,
+            album,
+            song,
+        )
+
     finally:
         _research_semaphore.release()
