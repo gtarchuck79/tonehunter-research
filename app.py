@@ -2605,13 +2605,37 @@ stereo image, layering, and production character.
 Label observations as inferred when not directly supported.
 
 # 2. HISTORICAL GEAR
-Investigate guitars, pickups, tunings, strings, amplifiers,
-preamps, power amps, cabinets, speakers, pedals, effects,
-microphones, recording, and mixing techniques.
 
-For every item, state whether it is reported, verified,
-inferred, or unknown. Include source citations.
+Investigate guitars, pickups, tunings, strings, amplifiers, preamps, power amps, cabinets, speakers, pedals, effects, microphones, recording equipment, studio techniques, and mixing techniques.
 
+RESEARCH REQUIREMENTS:
+
+1. Search specifically for guitarist interviews, producer interviews, studio interviews, rig rundowns, equipment lists, live rig details, recording sessions, album production notes, and manufacturer artist profiles.
+
+2. Search using the artist name, album title, individual song title, guitarist names, and combinations of specific gear categories.
+
+3. Prioritize original interviews, firsthand statements, studio documentation, and credible equipment records over generic gear articles.
+
+4. Distinguish between equipment used during live performances and equipment used to record the specific album or song.
+
+5. Never assume that equipment used on tour was used in the studio.
+
+6. For every gear item, classify the evidence as:
+   
+   - VERIFIED: Direct, reliable evidence.
+   - REPORTED: Credible secondary reporting.
+   - INFERRED: Reasonable tonal or technical deduction, not confirmed.
+   - UNKNOWN: No reliable evidence found.
+
+7. Include the source title, URL, relevant evidence, and confidence classification for every reported or verified item.
+
+8. Do not invent guitar models, pickups, amplifiers, cabinets, speakers, pedals, microphones, or recording equipment.
+
+9. Do not mark an item UNKNOWN until relevant targeted searches have been attempted.
+
+10. If sources disagree, explain the disagreement instead of choosing one without evidence.
+
+11. Keep historical equipment separate from modern recreation recommendations.
 # 3. EVIDENCE & CONFIDENCE
 Explain which findings have strong evidence and which are
 uncertain. Identify direct artist or engineer statements,
