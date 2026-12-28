@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,240 +6,368 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#090909">
 <title>ToneHunter AI | Guitar Tone Research</title>
+
 <style>
-:root{--gold:#d6ad58;--gold2:#f0d28b;--ink:#080808;--cream:#eee4cf;--muted:#b8ad98}
+:root{
+ --gold:#d6ad58;
+ --gold2:#f0d28b;
+ --ink:#080808;
+ --cream:#eee4cf;
+ --muted:#b8ad98;
+}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:radial-gradient(ellipse at top,#333 0,#111 48%,#050505 100%);color:var(--cream);font-family:Arial,Helvetica,sans-serif;padding:18px 10px 45px}
+body{
+ margin:0;
+ background:radial-gradient(ellipse at top,#333 0,#111 48%,#050505 100%);
+ color:var(--cream);
+ font-family:Arial,Helvetica,sans-serif;
+ padding:18px 10px 45px;
+}
 .app{width:min(100%,900px);margin:0 auto}
-.amp-scene{position:relative;width:100%;aspect-ratio:1230/1278;overflow:hidden;border-radius:10px;box-shadow:0 22px 60px #000c,0 0 0 1px #9b783d}
-.amp-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+.amp-scene{
+ position:relative;
+ width:100%;
+ aspect-ratio:1230/1278;
+ overflow:hidden;
+ border-radius:10px;
+ box-shadow:0 22px 60px #000c,0 0 0 1px #9b783d;
+}
+.amp-photo{
+ position:absolute;
+ inset:0;
+ width:100%;
+ height:100%;
+ object-fit:fill;
+ display:block;
+}
 .overlay{position:absolute;z-index:2}
 
 .search-form{
-left:8.4%;
-top:47.7%;
-width:83.2%;
-height:7.4%;
-display:grid;
-grid-template-columns:1.28fr 1.25fr .88fr .88fr;
-gap:1.2%;
-align-items:center
+ left:8.4%;
+ top:47.7%;
+ width:83.2%;
+ height:7.4%;
+ display:grid;
+ grid-template-columns:1.28fr 1.25fr .88fr .88fr;
+ gap:1.2%;
+ align-items:center;
 }
 .search-form input{
-min-width:0;
-width:100%;
-height:66%;
-border:1px solid #c69a43;
-border-radius:5px;
-background:rgba(8,8,8,.96);
-color:#fff;
-font-size:clamp(7px,1.25vw,14px);
-padding:0 5%;
-outline:none;
-box-shadow:inset 0 2px 6px #000
+ min-width:0;
+ width:100%;
+ height:66%;
+ border:1px solid #c69a43;
+ border-radius:5px;
+ background:rgba(8,8,8,.96);
+ color:#fff;
+ font-size:clamp(7px,1.25vw,14px);
+ padding:0 5%;
+ outline:none;
+ box-shadow:inset 0 2px 6px #000;
 }
-.search-form input:focus{border-color:#ffe2a0;box-shadow:0 0 0 2px #d3a64b55}
+.search-form input:focus{
+ border-color:#ffe2a0;
+ box-shadow:0 0 0 2px #d3a64b55;
+}
 
-/* Invisible click target positioned over the printed HUNT TONE button */
+/* Invisible click target over the printed HUNT TONE button */
 .search-form button{
-position:absolute;
-left:78%;
-top:5%;
-width:21%;
-height:75%;
-margin:0;
-padding:0;
-border:0;
-border-radius:6px;
-background:transparent;
-color:transparent;
-font-size:0;
-cursor:pointer;
-box-shadow:none;
-text-shadow:none;
-outline-offset:3px;
-z-index:5;
-touch-action:manipulation
+ position:absolute;
+ left:78%;
+ top:5%;
+ width:21%;
+ height:75%;
+ margin:0;
+ padding:0;
+ border:0;
+ border-radius:6px;
+ background:transparent;
+ color:transparent;
+ font-size:0;
+ cursor:pointer;
+ box-shadow:none;
+ text-shadow:none;
+ outline-offset:3px;
+ z-index:5;
+ touch-action:manipulation;
 }
-.search-form button:focus-visible{outline:2px solid #ffe2a0}
+.search-form button:focus-visible{
+ outline:2px solid #ffe2a0;
+}
 .search-form button:disabled{cursor:wait}
 
+.status{
+ left:27%;
+ top:54.1%;
+ width:46%;
+ height:3.1%;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ text-align:center;
+ color:#f3e5c3;
+ font-size:clamp(6px,.95vw,11px);
+ text-shadow:0 1px 2px #000;
+ overflow:hidden;
+}
+.status:empty{display:none}
+.status.error{color:#ff9388}
+.status.success{color:#b5f0a7}
+
 .tabs{
-left:7.4%;
-top:59.1%;
-width:85.3%;
-height:4.6%;
-display:grid;
-grid-template-columns:repeat(5,1fr);
-gap:.6%;
-align-items:stretch
+ left:7.4%;
+ top:59.1%;
+ width:85.3%;
+ height:4.6%;
+ display:grid;
+ grid-template-columns:repeat(5,1fr);
+ gap:.6%;
+ align-items:stretch;
 }
 .tab{
-border:0;
-border-radius:4px;
-background:transparent;
-color:transparent;
-font-size:0;
-font-weight:900;
-cursor:pointer;
-padding:0;
-text-shadow:none;
-box-shadow:none;
-outline-offset:2px
+ border:0;
+ border-radius:4px;
+ background:transparent;
+ color:transparent;
+ font-size:0;
+ font-weight:900;
+ cursor:pointer;
+ padding:0;
+ text-shadow:none;
+ box-shadow:none;
+ outline-offset:2px;
 }
-.tab.active{background:transparent;color:transparent;text-shadow:none}
+.tab.active{
+ background:transparent;
+ color:transparent;
+ text-shadow:none;
+}
 .tab:focus-visible{outline:2px solid #f0d28b}
 
 /* Transparent because the amplifier image already contains this frame */
 .report-window{
-left:7.2%;
-top:64.9%;
-width:85.8%;
-height:18.4%;
-padding:1.5% 2%;
-overflow:auto;
-background:transparent;
-border:0;
-border-radius:0;
-box-shadow:none
+ left:7.2%;
+ top:64.9%;
+ width:85.8%;
+ height:18.4%;
+ padding:1.5% 2%;
+ overflow:auto;
+ background:transparent;
+ border:0;
+ border-radius:0;
+ box-shadow:none;
 }
 
 .panel{display:none}
 .panel.active{display:block}
 .panel h2{
-margin:0 0 8px;
-color:#e7bd66;
-font-size:clamp(10px,1.45vw,16px);
-font-style:italic;
-text-transform:uppercase;
-letter-spacing:.8px
+ margin:0 0 8px;
+ color:#e7bd66;
+ font-size:clamp(10px,1.45vw,16px);
+ font-style:italic;
+ text-transform:uppercase;
+ letter-spacing:.8px;
 }
 .panel h3{
-color:#e5c477;
-font-size:clamp(9px,1.15vw,13px);
-margin:10px 0 5px
+ color:#e5c477;
+ font-size:clamp(9px,1.15vw,13px);
+ margin:10px 0 5px;
 }
 .panel p,.panel li{
-font-size:clamp(8px,1.02vw,12px);
-line-height:1.45;
-color:#eee5d4;
-margin:5px 0
+ font-size:clamp(8px,1.02vw,12px);
+ line-height:1.45;
+ color:#eee5d4;
+ margin:5px 0;
 }
 .panel ul{padding-left:18px}
+
 .result-card,.plugin-card{
-padding:7px 9px;
-margin:6px 0;
-border:1px solid #594522;
-border-left:3px solid #c79b48;
-background:#15120d;
-border-radius:3px
+ padding:7px 9px;
+ margin:6px 0;
+ border:1px solid #594522;
+ border-left:3px solid #c79b48;
+ background:#15120d;
+ border-radius:3px;
 }
 .result-card strong{color:#f0ce80}
+
 .evidence{
-display:inline-block;
-margin:2px 4px 2px 0;
-padding:2px 5px;
-border-radius:3px;
-background:#34302a;
-color:#e9dec5;
-font-size:8px;
-font-weight:bold
+ display:inline-block;
+ margin:2px 4px 2px 0;
+ padding:2px 5px;
+ border-radius:3px;
+ background:#34302a;
+ color:#e9dec5;
+ font-size:8px;
+ font-weight:bold;
 }
 .evidence.verified{background:#24452b;color:#b5efb6}
 .evidence.reported{background:#4a3b1c;color:#f2d78c}
 .evidence.inferred{background:#40304c;color:#e0c0f1}
 .evidence.unknown{background:#333;color:#ccc}
+
 .chain{
-display:flex;
-flex-wrap:wrap;
-align-items:center;
-gap:6px;
-margin:8px 0
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ gap:6px;
+ margin:8px 0;
 }
 .chain-item{
-padding:7px 9px;
-background:linear-gradient(#302719,#14110c);
-border:1px solid #a17b3d;
-border-radius:4px;
-color:#f0d89f;
-font-size:clamp(8px,1vw,12px)
+ padding:7px 9px;
+ background:linear-gradient(#302719,#14110c);
+ border:1px solid #a17b3d;
+ border-radius:4px;
+ color:#f0d89f;
+ font-size:clamp(8px,1vw,12px);
 }
 .chain-arrow{color:#e3b951}
+
 .source-link{
-display:block;
-color:#e8c26f;
-font-size:clamp(8px,1vw,12px);
-padding:5px 0;
-border-bottom:1px solid #383024;
-overflow-wrap:anywhere
+ display:block;
+ color:#e8c26f;
+ font-size:clamp(8px,1vw,12px);
+ padding:5px 0;
+ border-bottom:1px solid #383024;
+ overflow-wrap:anywhere;
 }
 .empty{
-color:#b9ae98;
-font-size:clamp(8px,1vw,12px);
-padding:8px 0
+ color:#b9ae98;
+ font-size:clamp(8px,1vw,12px);
+ padding:8px 0;
+}
+
+.below{
+ margin:18px auto 0;
+ padding:14px 16px;
+ background:linear-gradient(145deg,#1c1a16,#0a0a0a);
+ border:1px solid #70552b;
+ border-radius:6px;
+ box-shadow:0 8px 25px #0008;
+}
+.below h2{
+ font-size:12px;
+ letter-spacing:2px;
+ color:#dfbb70;
+ margin:0 0 10px;
+ text-transform:uppercase;
+}
+.below p{
+ font-size:12px;
+ color:#c9bea9;
+ line-height:1.5;
+ margin:0;
 }
 .footer{
-text-align:center;
-margin:18px 0 0;
-color:#897b61;
-font-size:10px;
-letter-spacing:2px
+ text-align:center;
+ margin:18px 0 0;
+ color:#897b61;
+ font-size:10px;
+ letter-spacing:2px;
 }
+
 @media(max-width:600px){
-body{padding:8px 4px 25px}
-.amp-scene{border-radius:5px}
-.search-form{gap:1%;left:8.2%;width:83.8%}
-.search-form input{padding:0 3%;border-radius:3px}
-.search-form button{border-radius:3px}
-.report-window{padding:1.3% 1.6%}
-.panel h2{margin-bottom:4px}
-.panel p,.panel li{line-height:1.25;margin:3px 0}
+ body{padding:8px 4px 25px}
+ .amp-scene{border-radius:5px}
+ .search-form{gap:1%;left:8.2%;width:83.8%}
+ .search-form input{padding:0 3%;border-radius:3px}
+ .search-form button{border-radius:3px}
+ .report-window{padding:1.3% 1.6%}
+ .panel h2{margin-bottom:4px}
+ .panel p,.panel li{line-height:1.25;margin:3px 0}
+ .below{margin-top:10px;padding:11px}
 }
 </style>
 </head>
+
 <body>
 <main class="app">
+
 <div class="amp-scene" aria-label="ToneHunter amplifier-inspired interface">
-<img class="amp-photo" src="tonehunter-amp.png" alt="Photorealistic ToneHunter JCM 800-inspired amplifier stack">
+
+<img
+ class="amp-photo"
+ src="tonehunter-amp.png"
+ alt="Photorealistic ToneHunter JCM 800-inspired amplifier stack"
+>
 
 <form class="overlay search-form" id="researchForm">
-<input id="artist" name="artist" aria-label="Artist or band" placeholder="Artist / Band" required>
-<input id="album" name="album" aria-label="Album" placeholder="Album (optional)">
-<input id="song" name="song" aria-label="Song" placeholder="Song">
-<button id="go" type="submit" aria-label="Hunt Tone" title="Hunt Tone"></button>
+ <input
+  id="artist"
+  name="artist"
+  aria-label="Artist or band"
+  placeholder="Artist / Band"
+  required
+ >
+ <input
+  id="album"
+  name="album"
+  aria-label="Album"
+  placeholder="Album (optional)"
+ >
+ <input
+  id="song"
+  name="song"
+  aria-label="Song"
+  placeholder="Song"
+ >
+ <button
+  id="go"
+  type="submit"
+  aria-label="Hunt Tone"
+  title="Hunt Tone"
+ ></button>
 </form>
 
+<div class="overlay status" id="status" role="status"></div>
+
 <nav class="overlay tabs" id="reportTabs" aria-label="Research sections">
-<button class="tab active" data-tab="overview" type="button">Overview</button>
-<button class="tab" data-tab="gear" type="button">Historical Gear</button>
-<button class="tab" data-tab="chain" type="button">Signal Chain</button>
-<button class="tab" data-tab="plugins" type="button">Neural DSP / NAM</button>
-<button class="tab" data-tab="sources" type="button">Sources</button>
+ <button class="tab active" data-tab="overview" type="button">Overview</button>
+ <button class="tab" data-tab="gear" type="button">Historical Gear</button>
+ <button class="tab" data-tab="chain" type="button">Signal Chain</button>
+ <button class="tab" data-tab="plugins" type="button">Neural DSP / NAM</button>
+ <button class="tab" data-tab="sources" type="button">Sources</button>
 </nav>
 
 <section class="overlay report-window" id="reportWindow" aria-live="polite">
-<div class="panel active" id="overview">
-<div id="overviewContent"></div>
-</div>
-<div class="panel" id="gear">
-<h2>Historical Gear</h2>
-<div id="gearContent"></div>
-</div>
-<div class="panel" id="chain">
-<h2>Signal Chain</h2>
-<div id="chainContent"></div>
-</div>
-<div class="panel" id="plugins">
-<h2>Neural DSP / NAM Matches</h2>
-<div id="pluginContent"></div>
-</div>
-<div class="panel" id="sources">
-<h2>Research Sources</h2>
-<div id="sourcesContent"></div>
-</div>
+
+ <div class="panel active" id="overview">
+  <div id="overviewContent"></div>
+ </div>
+
+ <div class="panel" id="gear">
+  <h2>Historical Gear</h2>
+  <div id="gearContent"></div>
+ </div>
+
+ <div class="panel" id="chain">
+  <h2>Signal Chain</h2>
+  <div id="chainContent"></div>
+ </div>
+
+ <div class="panel" id="plugins">
+  <h2>Neural DSP / NAM Matches</h2>
+  <div id="pluginContent"></div>
+ </div>
+
+ <div class="panel" id="sources">
+  <h2>Research Sources</h2>
+  <div id="sourcesContent"></div>
+ </div>
+
 </section>
 </div>
+
+<section class="below">
+ <h2>ToneHunter AI Research Engine</h2>
+ <p>
+  Search an artist, album, or song to investigate guitar equipment,
+  recording techniques, signal chains, and compatible amp-sim or NAM
+  options. Evidence labels distinguish verified information, reported
+  equipment, inference, and unknown details.
+ </p>
+</section>
 
 <div class="footer">TONEHUNTER AI • RESEARCH YOUR SOUND</div>
 </main>
@@ -250,349 +379,411 @@ const API_BASE = "https://tonehunter-research.onrender.com";
 const $ = id => document.getElementById(id);
 
 function text(v){
-return v===null||v===undefined?"":String(v)
+ return v===null||v===undefined?"":String(v);
 }
 
 function esc(v){
-return text(v)
-.replaceAll("&","&amp;")
-.replaceAll("<","&lt;")
-.replaceAll(">","&gt;")
-.replaceAll('"',"&quot;")
-.replaceAll("'","&#039;");
+ return text(v)
+  .replaceAll("&","&amp;")
+  .replaceAll("<","&lt;")
+  .replaceAll(">","&gt;")
+  .replaceAll('"',"&quot;")
+  .replaceAll("'","&#039;");
 }
 
 function first(o,keys){
-if(!o||typeof o!=="object")return undefined;
-for(const k of keys){
-if(o[k]!==undefined&&o[k]!==null&&o[k]!=="")return o[k];
-}
+ if(!o||typeof o!=="object")return undefined;
+ for(const k of keys){
+  if(o[k]!==undefined&&o[k]!==null&&o[k]!=="")return o[k];
+ }
 }
 
 function arr(v){
-return Array.isArray(v)?v:(v==null?[]:[v]);
+ return Array.isArray(v)?v:(v==null?[]:[v]);
 }
 
 function safeUrl(v){
-try{
-const u=new URL(v);
-return ["https:","http:"].includes(u.protocol)?u.href:"";
-}catch{
-return "";
+ try{
+  const u=new URL(v);
+  return ["https:","http:"].includes(u.protocol)?u.href:"";
+ }catch{
+  return "";
+ }
 }
+
+function status(msg,type=""){
+ $("status").textContent=msg;
+ $("status").className="overlay status "+type;
 }
 
 function inline(v){
-return esc(v)
-.replace(/\*\*(.*?)\*\*/g,"<strong>$1</strong>")
-.replace(/\*(.*?)\*/g,"<em>$1</em>")
-.replace(/`([^`]+)`/g,"<code>$1</code>");
+ return esc(v)
+  .replace(/\*\*(.*?)\*\*/g,"<strong>$1</strong>")
+  .replace(/\*(.*?)\*/g,"<em>$1</em>")
+  .replace(/`([^`]+)`/g,"<code>$1</code>");
 }
 
 function renderBody(v){
-const s=text(v).trim();
-if(!s)return '<div class="empty">No information returned for this section.</div>';
+ const s=text(v).trim();
+ if(!s)return "";
 
-let html="",list=false;
-const close=()=>{
-if(list){html+="</ul>";list=false;}
-};
+ let html="",list=false;
 
-for(const raw of s.split(/\r?\n/)){
-const line=raw.trim();
-if(!line){close();continue;}
+ const close=()=>{
+  if(list){
+   html+="</ul>";
+   list=false;
+  }
+ };
 
-if(/^#{1,3}\s/.test(line)){
-close();
-const n=Math.min(3,line.match(/^#+/)[0].length);
-html+=`<h${n}>${inline(line.replace(/^#{1,3}\s*/,""))}</h${n}>`;
-continue;
-}
+ for(const raw of s.split(/\r?\n/)){
+  const line=raw.trim();
 
-if(/^[-*•]\s/.test(line)){
-if(!list){html+="<ul>";list=true;}
-html+=`<li>${inline(line.replace(/^[-*•]\s*/,""))}</li>`;
-continue;
-}
+  if(!line){
+   close();
+   continue;
+  }
 
-close();
-html+=`<p>${inline(line)}</p>`;
-}
-close();
-return html;
+  if(/^#{1,3}\s/.test(line)){
+   close();
+   const n=Math.min(3,line.match(/^#+/)[0].length);
+   html+=`<h${n}>${inline(line.replace(/^#{1,3}\s*/,""))}</h${n}>`;
+   continue;
+  }
+
+  if(/^[-*•]\s/.test(line)){
+   if(!list){
+    html+="<ul>";
+    list=true;
+   }
+   html+=`<li>${inline(line.replace(/^[-*•]\s*/,""))}</li>`;
+   continue;
+  }
+
+  close();
+  html+=`<p>${inline(line)}</p>`;
+ }
+
+ close();
+ return html;
 }
 
 function splitSections(s){
-const out={overview:""};
-let current="overview";
+ const out={overview:""};
+ let current="overview";
 
-const map={
-"tone overview":"overview",
-"tone summary":"overview",
-"overview":"overview",
-"historical gear":"gear",
-"gear":"gear",
-"guitars":"gear",
-"pickups":"gear",
-"amplifiers":"gear",
-"amps":"gear",
-"pedals":"gear",
-"cabinets":"gear",
-"microphones":"gear",
-"signal chain":"chain",
-"signal path":"chain",
-"recording chain":"chain",
-"neural dsp":"plugins",
-"nam matches":"plugins",
-"plugin matches":"plugins",
-"plugins":"plugins",
-"sources":"sources",
-"references":"sources"
-};
+ const map={
+  "tone overview":"overview",
+  "tone summary":"overview",
+  "overview":"overview",
+  "historical gear":"gear",
+  "gear":"gear",
+  "guitars":"gear",
+  "pickups":"gear",
+  "amplifiers":"gear",
+  "amps":"gear",
+  "pedals":"gear",
+  "cabinets":"gear",
+  "microphones":"gear",
+  "signal chain":"chain",
+  "signal path":"chain",
+  "recording chain":"chain",
+  "neural dsp":"plugins",
+  "nam matches":"plugins",
+  "plugin matches":"plugins",
+  "plugins":"plugins",
+  "sources":"sources",
+  "references":"sources"
+ };
 
-for(const raw of text(s).split(/\r?\n/)){
-const line=raw.trim();
-const h=line.replace(/^#{1,4}\s*/,"").replace(/:$/,"").trim().toLowerCase();
+ for(const raw of text(s).split(/\r?\n/)){
+  const line=raw.trim();
+  const h=line
+   .replace(/^#{1,4}\s*/,"")
+   .replace(/:$/,"")
+   .trim()
+   .toLowerCase();
 
-if(/^#{1,4}\s/.test(line)&&map[h]){
-current=map[h];
-out[current]??="";
-continue;
-}
+  if(/^#{1,4}\s/.test(line)&&map[h]){
+   current=map[h];
+   out[current]??="";
+   continue;
+  }
 
-out[current]=(out[current]||"")+raw+"\n";
-}
-return out;
+  out[current]=(out[current]||"")+raw+"\n";
+ }
+
+ return out;
 }
 
 function badge(v){
-const s=text(v||"UNKNOWN").toUpperCase();
-const k=["VERIFIED","REPORTED","INFERRED","UNKNOWN"].includes(s)?s:"UNKNOWN";
-return `<span class="evidence ${k.toLowerCase()}">${k}</span>`;
+ const s=text(v||"UNKNOWN").toUpperCase();
+ const k=["VERIFIED","REPORTED","INFERRED","UNKNOWN"].includes(s)?s:"UNKNOWN";
+ return `<span class="evidence ${k.toLowerCase()}">${k}</span>`;
 }
 
 function analysis(d){
-return text(first(d,["analysis","report","content","result","text","response"]));
+ return text(first(d,["analysis","report","content","result","text","response"]));
 }
 
 function sources(d){
-return arr(first(d,["sources","source_urls","references","citations","pages"])||(Array.isArray(d.results)?d.results:[]));
+ return arr(
+  first(d,["sources","source_urls","references","citations","pages"])||
+  (Array.isArray(d.results)?d.results:[])
+ );
 }
 
 function gear(d){
-return arr(first(d,["gear","historical_gear","equipment","gear_items","gear_evidence"]));
+ return arr(first(d,[
+  "gear","historical_gear","equipment","gear_items","gear_evidence"
+ ]));
 }
 
 function chain(d){
-return arr(first(d,["signal_chain","signalChain","chain","signal_path"]));
+ return arr(first(d,[
+  "signal_chain","signalChain","chain","signal_path"
+ ]));
 }
 
 function plugins(d){
-return arr(first(d,["plugins","plugin_matches","neural_dsp","nam_matches","matches"]));
+ return arr(first(d,[
+  "plugins","plugin_matches","neural_dsp","nam_matches","matches"
+ ]));
 }
 
 function renderOverview(d){
-const parts=splitSections(analysis(d));
-const summary=first(d,["summary","tone_overview","overview"]);
+ const parts=splitSections(analysis(d));
+ const summary=first(d,["summary","tone_overview","overview"]);
 
-$("overviewContent").innerHTML=
-(typeof summary==="string"&&summary.trim()?renderBody(summary):"")+
-renderBody(parts.overview||analysis(d));
+ $("overviewContent").innerHTML=
+  (typeof summary==="string"&&summary.trim()?renderBody(summary):"")+
+  (parts.overview?renderBody(parts.overview):"");
 }
 
 function renderGear(d){
-let html="";
-const items=gear(d);
-const parts=splitSections(analysis(d));
+ let html="";
+ const items=gear(d);
+ const parts=splitSections(analysis(d));
 
-for(const x of items){
-if(typeof x==="string"){
-html+=`<div class="result-card">${renderBody(x)}</div>`;
-continue;
-}
+ for(const x of items){
+  if(typeof x==="string"){
+   html+=`<div class="result-card">${renderBody(x)}</div>`;
+   continue;
+  }
 
-const name=first(x,["name","item","gear","title","product"]);
-const cat=first(x,["category","type","kind"]);
-const ev=first(x,["evidence","confidence","status"]);
-const details=first(x,["details","description","notes","reason"]);
-const url=safeUrl(first(x,["source","url","link"]));
+  const name=first(x,["name","item","gear","title","product"]);
+  const cat=first(x,["category","type","kind"]);
+  const ev=first(x,["evidence","confidence","status"]);
+  const details=first(x,["details","description","notes","reason"]);
+  const url=safeUrl(first(x,["source","url","link"]));
 
-html+=`<div class="result-card">
-<strong>${esc(name||"Gear item")}</strong>
-${cat?`<p>${esc(cat)}</p>`:""}
-${badge(ev)}
-${details?`<p>${esc(details)}</p>`:""}
-${url?`<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">View source</a>`:""}
-</div>`;
-}
+  html+=`<div class="result-card">
+   <strong>${esc(name||"Gear item")}</strong>
+   ${cat?`<p>${esc(cat)}</p>`:""}
+   ${badge(ev)}
+   ${details?`<p>${esc(details)}</p>`:""}
+   ${url?`<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">View source</a>`:""}
+  </div>`;
+ }
 
-if(parts.gear)html+=renderBody(parts.gear);
+ if(parts.gear)html+=renderBody(parts.gear);
 
-$("gearContent").innerHTML=html||
-'<div class="empty">No separate gear list was returned. Check Overview and Sources for available research.</div>';
+ $("gearContent").innerHTML=html||
+  '<div class="empty">No separate gear list was returned. Check Overview and Sources for available research.</div>';
 }
 
 function renderChain(d){
-let html="";
-const items=chain(d);
-const parts=splitSections(analysis(d));
+ let html="";
+ const items=chain(d);
+ const parts=splitSections(analysis(d));
 
-if(items.length){
-html+='<div class="chain">';
+ if(items.length){
+  html+='<div class="chain">';
 
-items.forEach((x,i)=>{
-const name=typeof x==="string"?x:
-first(x,["name","item","title","device","stage"])||"Unknown stage";
+  items.forEach((x,i)=>{
+   const name=typeof x==="string"?x:
+    first(x,["name","item","title","device","stage"])||"Unknown stage";
 
-html+=`<div class="chain-item">${esc(name)}</div>`;
-if(i<items.length-1)html+='<span class="chain-arrow">➜</span>';
-});
+   html+=`<div class="chain-item">${esc(name)}</div>`;
 
-html+="</div>";
+   if(i<items.length-1){
+    html+='<span class="chain-arrow">➜</span>';
+   }
+  });
 
-for(const x of items){
-if(x&&typeof x==="object"){
-const details=first(x,["details","settings","description","notes"]);
-if(details){
-html+=`<div class="result-card">
-<strong>${esc(first(x,["name","item","title"])||"Stage settings")}</strong>
-<p>${esc(details)}</p>
-</div>`;
-}
-}
-}
-}
+  html+="</div>";
 
-if(parts.chain)html+=renderBody(parts.chain);
+  for(const x of items){
+   if(x&&typeof x==="object"){
+    const details=first(x,["details","settings","description","notes"]);
 
-$("chainContent").innerHTML=html||
-'<div class="empty">No structured signal chain was returned.</div>';
+    if(details){
+     html+=`<div class="result-card">
+      <strong>${esc(first(x,["name","item","title"])||"Stage settings")}</strong>
+      <p>${esc(details)}</p>
+     </div>`;
+    }
+   }
+  }
+ }
+
+ if(parts.chain)html+=renderBody(parts.chain);
+
+ $("chainContent").innerHTML=html||
+  '<div class="empty">No structured signal chain was returned.</div>';
 }
 
 function renderPlugins(d){
-let html="";
-const items=plugins(d);
-const parts=splitSections(analysis(d));
+ let html="";
+ const items=plugins(d);
+ const parts=splitSections(analysis(d));
 
-for(const x of items){
-if(typeof x==="string"){
-html+=`<div class="plugin-card">${renderBody(x)}</div>`;
-continue;
-}
+ for(const x of items){
+  if(typeof x==="string"){
+   html+=`<div class="plugin-card">${renderBody(x)}</div>`;
+   continue;
+  }
 
-const name=first(x,["name","title","plugin","product"]);
-const type=first(x,["type","brand","platform"]);
-const desc=first(x,["description","reason","notes","details"]);
-const settings=first(x,["settings","starting_settings","suggested_settings"]);
-const match=first(x,["match_type","match","status"]);
+  const name=first(x,["name","title","plugin","product"]);
+  const type=first(x,["type","brand","platform"]);
+  const desc=first(x,["description","reason","notes","details"]);
+  const settings=first(x,[
+   "settings","starting_settings","suggested_settings"
+  ]);
+  const match=first(x,["match_type","match","status"]);
 
-html+=`<div class="plugin-card">
-<h3>${esc(name||"Plugin match")}</h3>
-${type?`<p>${esc(type)}</p>`:""}
-${match?badge(match):""}
-${desc?`<p>${esc(desc)}</p>`:""}
-${settings?`<p><strong>Suggested settings:</strong> ${esc(typeof settings==="object"?JSON.stringify(settings):settings)}</p>`:""}
-</div>`;
-}
+  html+=`<div class="plugin-card">
+   <h3>${esc(name||"Plugin match")}</h3>
+   ${type?`<p>${esc(type)}</p>`:""}
+   ${match?badge(match):""}
+   ${desc?`<p>${esc(desc)}</p>`:""}
+   ${settings?`<p><strong>Suggested settings:</strong> ${esc(typeof settings==="object"?JSON.stringify(settings):settings)}</p>`:""}
+  </div>`;
+ }
 
-if(parts.plugins)html+=renderBody(parts.plugins);
+ if(parts.plugins)html+=renderBody(parts.plugins);
 
-$("pluginContent").innerHTML=html||
-'<div class="empty">No specific Neural DSP or NAM matches were returned.</div>';
+ $("pluginContent").innerHTML=html||
+  '<div class="empty">No specific Neural DSP or NAM matches were returned.</div>';
 }
 
 function renderSources(d){
-let html="";
+ let html="";
 
-sources(d).forEach((x,i)=>{
-const url=typeof x==="string"?safeUrl(x):
-safeUrl(first(x,["url","link","href","source"]));
+ sources(d).forEach((x,i)=>{
+  const url=typeof x==="string"?safeUrl(x):
+   safeUrl(first(x,["url","link","href","source"]));
 
-const title=typeof x==="string"?x:
-first(x,["title","name","label","url"])||"Research source "+(i+1);
+  const title=typeof x==="string"?x:
+   first(x,["title","name","label","url"])||"Research source "+(i+1);
 
-if(url){
-html+=`<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`;
-}else if(title){
-html+=`<div class="result-card">${esc(title)}</div>`;
-}
-});
+  if(url){
+   html+=`<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`;
+  }else if(title){
+   html+=`<div class="result-card">${esc(title)}</div>`;
+  }
+ });
 
-const p=splitSections(analysis(d));
-if(p.sources)html+=renderBody(p.sources);
+ const p=splitSections(analysis(d));
+ if(p.sources)html+=renderBody(p.sources);
 
-$("sourcesContent").innerHTML=html||
-'<div class="empty">No clickable source links were returned.</div>';
+ $("sourcesContent").innerHTML=html||
+  '<div class="empty">No clickable source links were returned.</div>';
 }
 
 function showReport(d){
-renderOverview(d);
-renderGear(d);
-renderChain(d);
-renderPlugins(d);
-renderSources(d);
+ renderOverview(d);
+ renderGear(d);
+ renderChain(d);
+ renderPlugins(d);
+ renderSources(d);
 }
 
+/* Research tab navigation */
 $("reportTabs").addEventListener("click",e=>{
-const b=e.target.closest(".tab");
-if(!b)return;
+ const b=e.target.closest(".tab");
+ if(!b)return;
 
-document.querySelectorAll(".tab").forEach(x=>
-x.classList.toggle("active",x===b)
-);
+ document.querySelectorAll(".tab").forEach(x=>
+  x.classList.toggle("active",x===b)
+ );
 
-document.querySelectorAll(".panel").forEach(x=>
-x.classList.toggle("active",x.id===b.dataset.tab)
-);
+ document.querySelectorAll(".panel").forEach(x=>
+  x.classList.toggle("active",x.id===b.dataset.tab)
+ );
 });
 
+/* Main Hunt Tone research request */
 $("researchForm").addEventListener("submit",async e=>{
-e.preventDefault();
+ e.preventDefault();
 
-const artist=$("artist").value.trim();
-const album=$("album").value.trim();
-const song=$("song").value.trim();
+ const artist=$("artist").value.trim();
+ const album=$("album").value.trim();
+ const song=$("song").value.trim();
 
-if(!artist&&!album&&!song)return;
+ if(!artist&&!album&&!song){
+  status("Enter an artist, album, or song first.","error");
+  return;
+ }
 
-const btn=$("go");
-btn.disabled=true;
+ const btn=$("go");
+ btn.disabled=true;
+ status("Researching... please wait.");
 
-try{
-const q=new URLSearchParams();
-if(artist)q.set("artist",artist);
-if(album)q.set("album",album);
-if(song)q.set("song",song);
+ try{
+  const q=new URLSearchParams();
 
-const r=await fetch(API_BASE+"/api/research?"+q.toString(),{
-headers:{Accept:"application/json"}
-});
+  if(artist)q.set("artist",artist);
+  if(album)q.set("album",album);
+  if(song)q.set("song",song);
 
-const raw=await r.text();
-let d;
+  status("Searching sources and analyzing guitar tone...");
 
-try{
-d=JSON.parse(raw);
-}catch{
-throw new Error("Backend returned an unreadable response.");
-}
+  const r=await fetch(
+   API_BASE+"/api/research?"+q.toString(),
+   {headers:{Accept:"application/json"}}
+  );
 
-if(!r.ok){
-throw new Error(first(d,["detail","error","message"])||"Research request failed: HTTP "+r.status);
-}
+  const raw=await r.text();
+  let d;
 
-if(d.ok===false){
-throw new Error(d.error||d.detail||"Research engine reported an error.");
-}
+  try{
+   d=JSON.parse(raw);
+  }catch{
+   throw new Error("Backend returned an unreadable response.");
+  }
 
-showReport(d);
+  if(!r.ok){
+   throw new Error(
+    first(d,["detail","error","message"])||
+    "Research request failed: HTTP "+r.status
+   );
+  }
 
-}catch(err){
-console.error(err);
-$("overviewContent").innerHTML=`<div class="empty">Research failed: ${esc(err.message)}</div>`;
-}finally{
-btn.disabled=false;
-}
+  if(d.ok===false){
+   throw new Error(
+    d.error||d.detail||"Research engine reported an error."
+   );
+  }
+
+  showReport(d);
+
+  const count=first(d,["result_count","results_count"]);
+  const pages=first(d,["pages_fetched","pages_count"]);
+
+  status(
+   "Research complete."+
+   (count!==undefined?" "+count+" results.":"")+
+   (pages!==undefined?" "+pages+" pages fetched.":""),
+   "success"
+  );
+
+ }catch(err){
+  console.error(err);
+  status("Research failed: "+err.message,"error");
+ }finally{
+  btn.disabled=false;
+ }
 });
 </script>
 </body>
