@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -64,23 +63,6 @@ touch-action:manipulation
 }
 .search-form button:focus-visible{outline:2px solid #ffe2a0}
 .search-form button:disabled{cursor:wait}
-
-.status{
-left:27%;
-top:54.1%;
-width:46%;
-height:3.1%;
-display:flex;
-align-items:center;
-justify-content:center;
-text-align:center;
-color:#f3e5c3;
-font-size:clamp(6px,.95vw,11px);
-text-shadow:0 1px 2px #000;
-overflow:hidden
-}
-.status.error{color:#ff9388}
-.status.success{color:#b5f0a7}
 
 .tabs{
 left:7.4%;
@@ -196,27 +178,6 @@ color:#b9ae98;
 font-size:clamp(8px,1vw,12px);
 padding:8px 0
 }
-.below{
-margin:18px auto 0;
-padding:14px 16px;
-background:linear-gradient(145deg,#1c1a16,#0a0a0a);
-border:1px solid #70552b;
-border-radius:6px;
-box-shadow:0 8px 25px #0008
-}
-.below h2{
-font-size:12px;
-letter-spacing:2px;
-color:#dfbb70;
-margin:0 0 10px;
-text-transform:uppercase
-}
-.below p{
-font-size:12px;
-color:#c9bea9;
-line-height:1.5;
-margin:0
-}
 .footer{
 text-align:center;
 margin:18px 0 0;
@@ -233,7 +194,6 @@ body{padding:8px 4px 25px}
 .report-window{padding:1.3% 1.6%}
 .panel h2{margin-bottom:4px}
 .panel p,.panel li{line-height:1.25;margin:3px 0}
-.below{margin-top:10px;padding:11px}
 }
 </style>
 </head>
@@ -249,8 +209,6 @@ body{padding:8px 4px 25px}
 <button id="go" type="submit" aria-label="Hunt Tone" title="Hunt Tone"></button>
 </form>
 
-<div class="overlay status" id="status" role="status">Connecting to ToneHunter research engine...</div>
-
 <nav class="overlay tabs" id="reportTabs" aria-label="Research sections">
 <button class="tab active" data-tab="overview" type="button">Overview</button>
 <button class="tab" data-tab="gear" type="button">Historical Gear</button>
@@ -261,10 +219,7 @@ body{padding:8px 4px 25px}
 
 <section class="overlay report-window" id="reportWindow" aria-live="polite">
 <div class="panel active" id="overview">
-<h2>Tone Overview</h2>
-<div id="overviewContent">
-<div class="empty">Enter an artist, album, or song above and press HUNT TONE.</div>
-</div>
+<div id="overviewContent"></div>
 </div>
 <div class="panel" id="gear">
 <h2>Historical Gear</h2>
@@ -285,10 +240,6 @@ body{padding:8px 4px 25px}
 </section>
 </div>
 
-<section class="below">
-<h2>ToneHunter AI Research Engine</h2>
-<p>Search an artist, album, or song to investigate guitar equipment, recording techniques, signal chains, and compatible amp-sim or NAM options. Evidence labels distinguish verified information, reported equipment, inference, and unknown details.</p>
-</section>
 <div class="footer">TONEHUNTER AI • RESEARCH YOUR SOUND</div>
 </main>
 
@@ -296,7 +247,6 @@ body{padding:8px 4px 25px}
 "use strict";
 
 const API_BASE = "https://tonehunter-research.onrender.com";
-let catalogData = null;
 const $ = id => document.getElementById(id);
 
 function text(v){
@@ -330,11 +280,6 @@ return ["https:","http:"].includes(u.protocol)?u.href:"";
 }catch{
 return "";
 }
-}
-
-function status(msg,type=""){
-$("status").textContent=msg;
-$("status").className="overlay status "+type;
 }
 
 function inline(v){
@@ -608,22 +553,16 @@ const artist=$("artist").value.trim();
 const album=$("album").value.trim();
 const song=$("song").value.trim();
 
-if(!artist&&!album&&!song){
-status("Enter an artist, album, or song first.","error");
-return;
-}
+if(!artist&&!album&&!song)return;
 
 const btn=$("go");
 btn.disabled=true;
-status("Researching... please wait.");
 
 try{
 const q=new URLSearchParams();
 if(artist)q.set("artist",artist);
 if(album)q.set("album",album);
 if(song)q.set("song",song);
-
-status("Searching sources and analyzing guitar tone...");
 
 const r=await fetch(API_BASE+"/api/research?"+q.toString(),{
 headers:{Accept:"application/json"}
@@ -648,44 +587,13 @@ throw new Error(d.error||d.detail||"Research engine reported an error.");
 
 showReport(d);
 
-const count=first(d,["result_count","results_count"]);
-const pages=first(d,["pages_fetched","pages_count"]);
-
-status(
-"Research complete."+
-(count!==undefined?" "+count+" results.":"")+
-(pages!==undefined?" "+pages+" pages fetched.":""),
-"success"
-);
-
 }catch(err){
 console.error(err);
-status("Research failed: "+err.message,"error");
+$("overviewContent").innerHTML=`<div class="empty">Research failed: ${esc(err.message)}</div>`;
 }finally{
 btn.disabled=false;
 }
 });
-
-async function initialize(){
-try{
-const r=await fetch(API_BASE+"/",{headers:{Accept:"application/json"}});
-status(
-r.ok?"Backend connected. Ready to hunt tone.":"Interface ready. Backend may still be starting.",
-r.ok?"success":""
-);
-}catch{
-status("Interface ready. Backend connection will be checked when you search.");
-}
-
-try{
-const r=await fetch(API_BASE+"/api/catalog",{headers:{Accept:"application/json"}});
-if(r.ok)catalogData=await r.json();
-}catch(err){
-console.info("Catalog unavailable; research remains available.",err);
-}
-}
-
-initialize();
 </script>
 </body>
 </html>
